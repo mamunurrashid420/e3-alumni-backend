@@ -248,6 +248,7 @@ it('sends resend sms to updated phone after admin changes member phone', functio
     $member = User::factory()->member()->create([
         'name' => 'Member',
         'phone' => '01700000001',
+        'member_id' => 'G-2012-0001',
     ]);
 
     $this->actingAs($superAdmin, 'sanctum')

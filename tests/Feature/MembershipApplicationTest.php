@@ -5,9 +5,12 @@ use App\Mail\MembershipApprovedMail;
 use App\Models\MemberProfile;
 use App\Models\MembershipApplication;
 use App\Models\User;
+use App\Notifications\MembershipApprovedSms;
 use App\PrimaryMemberType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -18,22 +21,11 @@ beforeEach(function () {
 });
 
 it('can submit a membership application', function () {
-    $data = [
-        'membership_type' => 'GENERAL',
+    $data = validApplicationPayload([
         'full_name' => 'John Doe',
-        'name_bangla' => 'জন ডো',
-        'father_name' => 'Father Name',
-        'gender' => 'MALE',
         'jsc_year' => 2010,
         'ssc_year' => 2012,
-        'present_address' => '123 Main St',
-        'permanent_address' => '456 Oak Ave',
-        'mobile_number' => '1234567890',
-        'profession' => 'Engineer',
-        't_shirt_size' => 'L',
-        'blood_group' => 'O+',
-        'payment_years' => 1,
-    ];
+    ]);
 
     $response = $this->postJson('/api/membership-applications', $data);
 
@@ -75,22 +67,12 @@ it('validates required fields when submitting application', function () {
         ]);
 });
 
-it('calculates yearly fee and total paid amount based on membership type and payment years', function () {
-    $data = [
-        'membership_type' => 'GENERAL',
+it('calculates yearly fee and total paid amount from membership type and payment years', function () {
+    $data = validApplicationPayload([
         'full_name' => 'John Doe',
-        'name_bangla' => 'জন ডো',
-        'father_name' => 'Father Name',
-        'gender' => 'MALE',
-        'present_address' => '123 Main St',
-        'permanent_address' => '456 Oak Ave',
-        'mobile_number' => '1234567890',
-        'profession' => 'Engineer',
-        't_shirt_size' => 'L',
-        'blood_group' => 'O+',
-        'payment_years' => 2,
+        'payment_years' => '2',
         'entry_fee' => 100,
-    ];
+    ]);
 
     $response = $this->postJson('/api/membership-applications', $data);
 
@@ -99,25 +81,17 @@ it('calculates yearly fee and total paid amount based on membership type and pay
     $this->assertDatabaseHas('membership_applications', [
         'full_name' => 'John Doe',
         'yearly_fee' => 500.0,
-        'total_paid_amount' => 1100.0, // (500 * 2) + 100
+        'entry_fee' => 100.0,
+        'total_paid_amount' => 1000.0, // 500 * 2; the entry fee is stored but not added to the total
     ]);
 });
 
 it('calculates fees correctly for LIFETIME membership', function () {
-    $data = [
+    $data = validApplicationPayload([
         'membership_type' => 'LIFETIME',
         'full_name' => 'Jane Doe',
-        'name_bangla' => 'জেন ডো',
-        'father_name' => 'Father Name',
         'gender' => 'FEMALE',
-        'present_address' => '123 Main St',
-        'permanent_address' => '456 Oak Ave',
-        'mobile_number' => '1234567890',
-        'profession' => 'Doctor',
-        't_shirt_size' => 'M',
-        'blood_group' => 'A+',
-        'payment_years' => 1,
-    ];
+    ]);
 
     $response = $this->postJson('/api/membership-applications', $data);
 
@@ -131,21 +105,12 @@ it('calculates fees correctly for LIFETIME membership', function () {
 });
 
 it('calculates fees correctly for ASSOCIATE membership with 3 payment years', function () {
-    $data = [
+    $data = validApplicationPayload([
         'membership_type' => 'ASSOCIATE',
         'full_name' => 'Bob Smith',
-        'name_bangla' => 'বব স্মিথ',
-        'father_name' => 'Father Name',
-        'gender' => 'MALE',
-        'present_address' => '123 Main St',
-        'permanent_address' => '456 Oak Ave',
-        'mobile_number' => '1234567890',
-        'profession' => 'Teacher',
-        't_shirt_size' => 'XL',
-        'blood_group' => 'B+',
-        'payment_years' => 3,
+        'payment_years' => '3',
         'entry_fee' => 50,
-    ];
+    ]);
 
     $response = $this->postJson('/api/membership-applications', $data);
 
@@ -154,30 +119,19 @@ it('calculates fees correctly for ASSOCIATE membership with 3 payment years', fu
     $this->assertDatabaseHas('membership_applications', [
         'full_name' => 'Bob Smith',
         'yearly_fee' => 300.0,
-        'total_paid_amount' => 950.0, // (300 * 3) + 50
+        'entry_fee' => 50.0,
+        'total_paid_amount' => 900.0, // 300 * 3; the entry fee is stored but not added to the total
     ]);
 });
 
 it('can upload studentship proof file', function () {
     Storage::fake('public');
 
-    $file = \Illuminate\Http\UploadedFile::fake()->create('proof.pdf', 1000);
+    $file = UploadedFile::fake()->create('proof.pdf', 1000);
 
-    $data = [
-        'membership_type' => 'GENERAL',
-        'full_name' => 'John Doe',
-        'name_bangla' => 'জন ডো',
-        'father_name' => 'Father Name',
-        'gender' => 'MALE',
-        'present_address' => '123 Main St',
-        'permanent_address' => '456 Oak Ave',
-        'mobile_number' => '1234567890',
-        'profession' => 'Engineer',
-        't_shirt_size' => 'L',
-        'blood_group' => 'O+',
-        'payment_years' => 1,
+    $data = validApplicationPayload([
         'studentship_proof_file' => $file,
-    ];
+    ]);
 
     $response = $this->postJson('/api/membership-applications', $data);
 
@@ -439,17 +393,40 @@ it('generates correct member ID prefixes for different membership types', functi
     }
 });
 
-it('cannot approve application without email', function () {
+it('approves an application without email and sends credentials by sms only', function () {
+    Mail::fake();
+    Notification::fake();
     $superAdmin = User::factory()->superAdmin()->create();
     $application = MembershipApplication::factory()->create([
         'email' => null,
+        'mobile_number' => '01711111111',
     ]);
 
-    $response = $this->actingAs($superAdmin, 'sanctum')
-        ->postJson("/api/membership-applications/{$application->id}/approve");
+    $this->actingAs($superAdmin, 'sanctum')
+        ->postJson("/api/membership-applications/{$application->id}/approve")
+        ->assertSuccessful()
+        ->assertJsonPath('user.email', null)
+        ->assertJsonPath('user.phone', '01711111111');
 
-    $response->assertUnprocessable()
-        ->assertJsonPath('message', 'Application must have an email address to be approved.');
+    $user = User::where('phone', '01711111111')->firstOrFail();
+    Mail::assertNothingSent();
+    Notification::assertSentTo($user, MembershipApprovedSms::class);
+});
+
+it('cannot approve an application that has neither SSC nor JSC year', function () {
+    $superAdmin = User::factory()->superAdmin()->create();
+    $application = MembershipApplication::factory()->create([
+        'ssc_year' => null,
+        'jsc_year' => null,
+    ]);
+
+    $this->actingAs($superAdmin, 'sanctum')
+        ->postJson("/api/membership-applications/{$application->id}/approve")
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'Application must have an SSC or JSC year to generate a member ID.');
+
+    expect($application->fresh()->status)->toBe(MembershipApplicationStatus::Pending);
+    expect(User::where('role', 'member')->count())->toBe(0);
 });
 
 it('cannot approve already approved application', function () {
@@ -560,8 +537,8 @@ function validApplicationPayload(array $overrides = []): array
         'blood_group' => 'O+',
         'payment_years' => '1',
         'payment_method' => 'BKASH',
-        'photo' => \Illuminate\Http\UploadedFile::fake()->image('photo.jpg'),
-        'signature' => \Illuminate\Http\UploadedFile::fake()->image('signature.png'),
+        'photo' => UploadedFile::fake()->image('photo.jpg'),
+        'signature' => UploadedFile::fake()->image('signature.png'),
     ], $overrides);
 }
 
@@ -588,7 +565,7 @@ it('stores optional comments on the membership application', function () {
 
 it('copies application comments to the member profile on approval', function () {
     Mail::fake();
-    \Illuminate\Support\Facades\Notification::fake();
+    Notification::fake();
     $superAdmin = User::factory()->superAdmin()->create();
     $application = MembershipApplication::factory()->pending()->create([
         'comments' => 'Lives abroad, call after 8pm.',

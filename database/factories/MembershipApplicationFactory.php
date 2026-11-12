@@ -7,11 +7,12 @@ use App\Enums\Gender;
 use App\Enums\MembershipApplicationStatus;
 use App\Enums\StudentshipProofType;
 use App\Enums\TShirtSize;
+use App\Models\MembershipApplication;
 use App\PrimaryMemberType;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\MembershipApplication>
+ * @extends Factory<MembershipApplication>
  */
 class MembershipApplicationFactory extends Factory
 {
@@ -37,14 +38,14 @@ class MembershipApplicationFactory extends Factory
             'mother_name' => fake()->optional()->name('female'),
             'gender' => fake()->randomElement(Gender::cases()),
             'jsc_year' => fake()->optional()->numberBetween(2000, 2020),
-            'ssc_year' => fake()->optional()->numberBetween(2000, 2020),
+            'ssc_year' => fake()->numberBetween(2000, 2020),
             'studentship_proof_type' => fake()->optional()->randomElement(StudentshipProofType::cases()),
             'studentship_proof_file' => null,
             'highest_educational_degree' => fake()->optional()->sentence(),
             'present_address' => fake()->address(),
             'permanent_address' => fake()->address(),
             'email' => fake()->optional()->safeEmail(),
-            'mobile_number' => fake()->phoneNumber(),
+            'mobile_number' => '01'.fake()->numerify('#########'),
             'profession' => fake()->jobTitle(),
             'designation' => fake()->optional()->jobTitle(),
             'institute_name' => fake()->optional()->company(),

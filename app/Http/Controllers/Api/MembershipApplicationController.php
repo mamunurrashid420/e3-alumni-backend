@@ -13,6 +13,7 @@ use App\Models\MemberProfile;
 use App\Models\MembershipApplication;
 use App\Models\User;
 use App\Notifications\MembershipApprovedSms;
+use App\PrimaryMemberType;
 use App\UserRole;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -226,6 +227,12 @@ class MembershipApplicationController extends Controller
             ], 422);
         }
 
+        if ($membershipApplication->ssc_year === null && $membershipApplication->jsc_year === null) {
+            return response()->json([
+                'message' => 'Application must have an SSC or JSC year to generate a member ID.',
+            ], 422);
+        }
+
         // Generate member ID
         $memberId = User::generateMemberId(
             $membershipApplication->membership_type,
@@ -284,7 +291,7 @@ class MembershipApplicationController extends Controller
         ]);
 
         // Set membership expiry for GENERAL/ASSOCIATE (LIFETIME has no expiry)
-        if ($membershipApplication->membership_type !== \App\PrimaryMemberType::Lifetime) {
+        if ($membershipApplication->membership_type !== PrimaryMemberType::Lifetime) {
             $expiresAt = User::computeMembershipExpiresAt(
                 $approvedAt,
                 (int) $membershipApplication->payment_years
