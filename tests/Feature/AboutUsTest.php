@@ -251,3 +251,21 @@ it('deletes convening committee member as super admin', function () {
     $response->assertNoContent();
     $this->assertDatabaseMissing('convening_committee_members', ['id' => $member->id]);
 });
+
+it('returns the requested page size of public members', function (int $perPage) {
+    User::factory()->member()->count(3)->sequence(
+        ['member_id' => 'G-2000-0001'],
+        ['member_id' => 'G-2000-0002'],
+        ['member_id' => 'G-2000-0003'],
+    )->create();
+
+    $this->getJson("/api/about/members?per_page={$perPage}")
+        ->assertSuccessful()
+        ->assertJsonPath('meta.per_page', $perPage);
+})->with([10, 50, 100]);
+
+it('caps the public members page size at 100', function () {
+    $this->getJson('/api/about/members?per_page=5000')
+        ->assertSuccessful()
+        ->assertJsonPath('meta.per_page', 100);
+});

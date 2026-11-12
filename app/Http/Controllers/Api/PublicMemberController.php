@@ -42,7 +42,8 @@ class PublicMemberController extends Controller
             $query->where('secondary_member_type_id', $request->secondary_member_type_id);
         }
 
-        $members = $query->latest()->paginate($request->integer('per_page', 12));
+        $perPage = min(100, max(1, $request->integer('per_page', 12)));
+        $members = $query->latest()->paginate($perPage);
 
         return PublicMemberResource::collection($members)->response();
     }
