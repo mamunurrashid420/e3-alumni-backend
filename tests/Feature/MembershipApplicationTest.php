@@ -539,3 +539,41 @@ it('forbids members from the application summary', function () {
         ->getJson('/api/membership-applications/summary')
         ->assertForbidden();
 });
+
+/**
+ * @return array<string, mixed>
+ */
+function validApplicationPayload(array $overrides = []): array
+{
+    return array_merge([
+        'membership_type' => 'GENERAL',
+        'full_name' => 'Test Applicant',
+        'name_bangla' => 'টেস্ট',
+        'father_name' => 'Father Name',
+        'gender' => 'MALE',
+        'ssc_year' => 2012,
+        'present_address' => '123 Main St',
+        'permanent_address' => '456 Oak Ave',
+        'mobile_number' => '01711111111',
+        'profession' => 'Engineer',
+        't_shirt_size' => 'L',
+        'blood_group' => 'O+',
+        'payment_years' => '1',
+        'payment_method' => 'BKASH',
+        'photo' => \Illuminate\Http\UploadedFile::fake()->image('photo.jpg'),
+        'signature' => \Illuminate\Http\UploadedFile::fake()->image('signature.png'),
+    ], $overrides);
+}
+
+it('accepts 4XL and 5XL t-shirt sizes on the membership application', function (string $size) {
+    $this->post('/api/membership-applications', validApplicationPayload(['t_shirt_size' => $size]), ['Accept' => 'application/json'])
+        ->assertSuccessful();
+
+    expect(MembershipApplication::first()->t_shirt_size->value)->toBe($size);
+})->with(['4XL', '5XL']);
+
+it('rejects an unknown t-shirt size on the membership application', function () {
+    $this->post('/api/membership-applications', validApplicationPayload(['t_shirt_size' => '6XL']), ['Accept' => 'application/json'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('t_shirt_size');
+});

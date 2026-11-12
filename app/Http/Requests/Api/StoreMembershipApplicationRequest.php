@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api;
 
+use App\Enums\TShirtSize;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -50,8 +51,8 @@ class StoreMembershipApplicationRequest extends FormRequest
             'father_name' => ['required', 'string', 'max:255'],
             'mother_name' => ['nullable', 'string', 'max:255'],
             'gender' => ['required', 'string', 'in:MALE,FEMALE,OTHER'],
-            'jsc_year' => ['nullable', 'integer', 'min:1900', 'max:' . date('Y')],
-            'ssc_year' => ['nullable', 'integer', 'min:1900', 'max:' . date('Y')],
+            'jsc_year' => ['nullable', 'integer', 'min:1900', 'max:'.date('Y')],
+            'ssc_year' => ['nullable', 'integer', 'min:1900', 'max:'.date('Y')],
             'studentship_proof_type' => ['nullable', 'string', 'in:JSC,EIGHT,SSC,METRIC_CERTIFICATE,MARK_SHEET,OTHERS'],
             'studentship_proof_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             'highest_educational_degree' => ['nullable', 'string', 'max:255'],
@@ -79,7 +80,7 @@ class StoreMembershipApplicationRequest extends FormRequest
             'profession' => ['required', 'string', 'max:255'],
             'designation' => ['nullable', 'string', 'max:255'],
             'institute_name' => ['nullable', 'string', 'max:255'],
-            't_shirt_size' => ['required', 'string', 'in:XXXL,XXL,XL,L,M,S'],
+            't_shirt_size' => ['required', 'string', Rule::enum(TShirtSize::class)],
             'blood_group' => ['required', 'string', 'in:A+,A-,B+,B-,AB+,AB-,O+,O-'],
             'entry_fee' => ['nullable', 'numeric', 'min:0'],
             'payment_years' => ['required', 'string'],

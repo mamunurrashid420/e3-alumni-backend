@@ -352,3 +352,23 @@ it('rejects renew membership for lifetime member', function () {
     $response->assertUnprocessable()
         ->assertJsonPath('message', 'Lifetime membership does not expire and cannot be renewed.');
 });
+
+it('allows a member to set a 5XL t-shirt size on their profile', function () {
+    $user = User::factory()->member()->create(['phone' => '01700000009']);
+    MemberProfile::create(['user_id' => $user->id]);
+
+    $this->actingAs($user, 'sanctum')
+        ->putJson('/api/user/profile', ['t_shirt_size' => '5XL'])
+        ->assertSuccessful()
+        ->assertJsonPath('profile.t_shirt_size', '5XL');
+});
+
+it('rejects an unknown t-shirt size on the member profile', function () {
+    $user = User::factory()->member()->create(['phone' => '01700000010']);
+    MemberProfile::create(['user_id' => $user->id]);
+
+    $this->actingAs($user, 'sanctum')
+        ->putJson('/api/user/profile', ['t_shirt_size' => 'XS'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('t_shirt_size');
+});

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api;
 
+use App\Enums\TShirtSize;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -38,7 +39,7 @@ class UpdateMemberProfileRequest extends FormRequest
             'profession' => ['nullable', 'string', 'max:255'],
             'designation' => ['nullable', 'string', 'max:255'],
             'institute_name' => ['nullable', 'string', 'max:255'],
-            't_shirt_size' => ['nullable', 'string', 'max:50'],
+            't_shirt_size' => ['nullable', 'string', Rule::enum(TShirtSize::class)],
             'blood_group' => ['nullable', 'string', 'max:20'],
             'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
         ];
