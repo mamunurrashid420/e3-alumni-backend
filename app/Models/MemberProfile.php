@@ -34,6 +34,7 @@ class MemberProfile extends Model
         'institute_name',
         't_shirt_size',
         'blood_group',
+        'comments',
         'photo',
         'signature',
     ];

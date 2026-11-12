@@ -44,6 +44,7 @@ class UpdateMembershipApplicationRequest extends FormRequest
             'institute_name' => ['nullable', 'string', 'max:255'],
             't_shirt_size' => ['sometimes', 'required', 'string', Rule::enum(TShirtSize::class)],
             'blood_group' => ['sometimes', 'required', 'string', 'in:A+,A-,B+,B-,AB+,AB-,O+,O-'],
+            'comments' => ['nullable', 'string', 'max:2000'],
             'entry_fee' => ['nullable', 'numeric', 'min:0'],
             'payment_years' => ['sometimes', 'required', 'string'],
             'receipt_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],

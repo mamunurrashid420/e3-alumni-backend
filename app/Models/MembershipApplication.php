@@ -11,7 +11,6 @@ use App\PrimaryMemberType;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
 
 class MembershipApplication extends Model
 {
@@ -44,6 +43,7 @@ class MembershipApplication extends Model
         'institute_name',
         't_shirt_size',
         'blood_group',
+        'comments',
         'entry_fee',
         'yearly_fee',
         'payment_years',
@@ -115,12 +115,13 @@ class MembershipApplication extends Model
      */
     public function getStudentshipProofFileUrlAttribute(): ?string
     {
-        if (!$this->studentship_proof_file) {
+        if (! $this->studentship_proof_file) {
             return null;
         }
 
         // Use API route for secure file serving
         $baseUrl = config('app.url');
+
         return "{$baseUrl}/api/membership-applications/{$this->id}/studentship-proof";
     }
 
@@ -129,12 +130,13 @@ class MembershipApplication extends Model
      */
     public function getReceiptFileUrlAttribute(): ?string
     {
-        if (!$this->receipt_file) {
+        if (! $this->receipt_file) {
             return null;
         }
 
         // Use API route for secure file serving
         $baseUrl = config('app.url');
+
         return "{$baseUrl}/api/membership-applications/{$this->id}/receipt";
     }
 
@@ -143,12 +145,13 @@ class MembershipApplication extends Model
      */
     public function getPhotoUrlAttribute(): ?string
     {
-        if (!$this->photo) {
+        if (! $this->photo) {
             return null;
         }
 
         // Use API route for secure file serving
         $baseUrl = config('app.url');
+
         return "{$baseUrl}/api/membership-applications/{$this->id}/photo";
     }
 
@@ -157,12 +160,13 @@ class MembershipApplication extends Model
      */
     public function getSignatureUrlAttribute(): ?string
     {
-        if (!$this->signature) {
+        if (! $this->signature) {
             return null;
         }
 
         // Use API route for secure file serving
         $baseUrl = config('app.url');
+
         return "{$baseUrl}/api/membership-applications/{$this->id}/signature";
     }
 }

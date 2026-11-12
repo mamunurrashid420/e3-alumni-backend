@@ -268,6 +268,7 @@ class MembershipApplicationController extends Controller
             'institute_name' => $membershipApplication->institute_name,
             't_shirt_size' => $membershipApplication->t_shirt_size?->value,
             'blood_group' => $membershipApplication->blood_group?->value,
+            'comments' => $membershipApplication->comments,
             'photo' => $files['photo'],
             'signature' => $files['signature'],
         ]);

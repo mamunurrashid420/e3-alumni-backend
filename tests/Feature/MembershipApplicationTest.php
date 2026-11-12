@@ -577,3 +577,26 @@ it('rejects an unknown t-shirt size on the membership application', function () 
         ->assertUnprocessable()
         ->assertJsonValidationErrors('t_shirt_size');
 });
+
+it('stores optional comments on the membership application', function () {
+    $this->post('/api/membership-applications', validApplicationPayload([
+        'comments' => 'I passed SSC from the morning shift.',
+    ]), ['Accept' => 'application/json'])
+        ->assertSuccessful()
+        ->assertJsonPath('data.comments', 'I passed SSC from the morning shift.');
+});
+
+it('copies application comments to the member profile on approval', function () {
+    Mail::fake();
+    \Illuminate\Support\Facades\Notification::fake();
+    $superAdmin = User::factory()->superAdmin()->create();
+    $application = MembershipApplication::factory()->pending()->create([
+        'comments' => 'Lives abroad, call after 8pm.',
+    ]);
+
+    $this->actingAs($superAdmin, 'sanctum')
+        ->postJson("/api/membership-applications/{$application->id}/approve")
+        ->assertSuccessful();
+
+    expect(MemberProfile::first()->comments)->toBe('Lives abroad, call after 8pm.');
+});

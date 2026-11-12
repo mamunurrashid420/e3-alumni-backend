@@ -31,6 +31,7 @@ class MemberProfileResource extends JsonResource
             'institute_name' => $this->institute_name,
             't_shirt_size' => $this->t_shirt_size,
             'blood_group' => $this->blood_group,
+            'comments' => $this->comments,
             'photo' => $this->photo ? Storage::disk('public')->url($this->photo) : null,
             'signature' => $this->signature ? Storage::disk('public')->url($this->signature) : null,
             'created_at' => $this->created_at->toIso8601String(),

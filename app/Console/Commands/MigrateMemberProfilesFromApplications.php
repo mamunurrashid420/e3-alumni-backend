@@ -74,6 +74,7 @@ class MigrateMemberProfilesFromApplications extends Command
                 'institute_name' => $application->institute_name,
                 't_shirt_size' => $application->t_shirt_size?->value,
                 'blood_group' => $application->blood_group?->value,
+                'comments' => $application->comments,
                 'photo' => $files['photo'],
                 'signature' => $files['signature'],
             ]);

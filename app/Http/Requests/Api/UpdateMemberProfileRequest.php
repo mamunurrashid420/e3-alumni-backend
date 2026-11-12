@@ -41,6 +41,7 @@ class UpdateMemberProfileRequest extends FormRequest
             'institute_name' => ['nullable', 'string', 'max:255'],
             't_shirt_size' => ['nullable', 'string', Rule::enum(TShirtSize::class)],
             'blood_group' => ['nullable', 'string', 'max:20'],
+            'comments' => ['nullable', 'string', 'max:2000'],
             'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
         ];
     }

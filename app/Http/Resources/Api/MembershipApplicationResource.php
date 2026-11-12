@@ -37,6 +37,7 @@ class MembershipApplicationResource extends JsonResource
             'institute_name' => $this->institute_name,
             't_shirt_size' => $this->t_shirt_size?->value,
             'blood_group' => $this->blood_group?->value,
+            'comments' => $this->comments,
             'entry_fee' => $this->entry_fee,
             'yearly_fee' => $this->yearly_fee,
             'payment_years' => $this->payment_years,
