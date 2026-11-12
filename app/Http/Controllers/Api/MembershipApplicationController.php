@@ -44,6 +44,29 @@ class MembershipApplicationController extends Controller
     }
 
     /**
+     * Application counts per status, for the admin dashboard.
+     */
+    public function summary(Request $request): JsonResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $counts = MembershipApplication::query()
+            ->toBase()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        return response()->json([
+            'total' => (int) $counts->sum(),
+            'pending' => (int) ($counts[MembershipApplicationStatus::Pending->value] ?? 0),
+            'approved' => (int) ($counts[MembershipApplicationStatus::Approved->value] ?? 0),
+            'rejected' => (int) ($counts[MembershipApplicationStatus::Rejected->value] ?? 0),
+        ]);
+    }
+
+    /**
      * Store a newly created resource in storage.
      */
     public function store(StoreMembershipApplicationRequest $request): JsonResponse

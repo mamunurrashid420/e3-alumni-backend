@@ -505,3 +505,37 @@ it('can filter applications by status', function () {
     $response->assertSuccessful()
         ->assertJsonCount(2, 'data');
 });
+
+it('returns application counts per status for the dashboard', function () {
+    $superAdmin = User::factory()->superAdmin()->create();
+    MembershipApplication::factory()->count(20)->approved()->create();
+    MembershipApplication::factory()->count(3)->rejected()->create();
+    MembershipApplication::factory()->count(2)->pending()->create();
+
+    $this->actingAs($superAdmin, 'sanctum')
+        ->getJson('/api/membership-applications/summary')
+        ->assertSuccessful()
+        ->assertExactJson([
+            'total' => 25,
+            'pending' => 2,
+            'approved' => 20,
+            'rejected' => 3,
+        ]);
+});
+
+it('returns zero counts when there are no applications', function () {
+    $superAdmin = User::factory()->superAdmin()->create();
+
+    $this->actingAs($superAdmin, 'sanctum')
+        ->getJson('/api/membership-applications/summary')
+        ->assertSuccessful()
+        ->assertExactJson(['total' => 0, 'pending' => 0, 'approved' => 0, 'rejected' => 0]);
+});
+
+it('forbids members from the application summary', function () {
+    $member = User::factory()->member()->create();
+
+    $this->actingAs($member, 'sanctum')
+        ->getJson('/api/membership-applications/summary')
+        ->assertForbidden();
+});

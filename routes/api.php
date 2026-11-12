@@ -101,6 +101,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Membership application routes (super admin only)
     Route::get('/membership-applications', [MembershipApplicationController::class, 'index']);
+    Route::get('/membership-applications/summary', [MembershipApplicationController::class, 'summary']);
     Route::get('/membership-applications/{membershipApplication}', [MembershipApplicationController::class, 'show']);
     Route::put('/membership-applications/{membershipApplication}', [MembershipApplicationController::class, 'update']);
     Route::post('/membership-applications/{membershipApplication}/approve', [MembershipApplicationController::class, 'approve']);
