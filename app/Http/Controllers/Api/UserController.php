@@ -13,6 +13,7 @@ use App\Http\Resources\Api\UserResource;
 use App\Models\MemberProfile;
 use App\Models\User;
 use App\Notifications\MembershipApprovedSms;
+use App\PrimaryMemberType;
 use App\UserRole;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -185,8 +186,7 @@ class UserController extends Controller
         $phoneChanged = $phoneBefore !== $user->phone;
 
         $user->load('secondaryMemberType');
-        $response = (new UserResource($user))->response();
-        $data = $response->getData(true);
+        $data = (new UserResource($user))->resolve($request);
         $data['phone_changed'] = $phoneChanged;
 
         return response()->json($data);
@@ -234,7 +234,7 @@ class UserController extends Controller
         if (! $user->isMember()) {
             abort(404, 'Member not found.');
         }
-        if ($user->primary_member_type === \App\PrimaryMemberType::Lifetime) {
+        if ($user->primary_member_type === PrimaryMemberType::Lifetime) {
             return response()->json([
                 'message' => 'Lifetime membership does not expire and cannot be renewed.',
             ], 422);
