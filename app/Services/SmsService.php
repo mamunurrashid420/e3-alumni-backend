@@ -8,24 +8,26 @@ use Illuminate\Support\Facades\Log;
 class SmsService
 {
     protected string $token;
+
     protected string $url = 'https://api.bdbulksms.net/api.php?json';
 
     public function __construct()
     {
-        $this->token = config('services.bdbulksms.token', env('SMS_TOKEN', ''));
+        $this->token = (string) config('services.bdbulksms.token');
     }
 
     /**
      * Send an SMS using bdbulksms.net API.
      *
-     * @param string $to Recipient phone number(s)
-     * @param string $message The message content
+     * @param  string  $to  Recipient phone number(s)
+     * @param  string  $message  The message content
      * @return bool Success status
      */
     public function sendSms(string $to, string $message): bool
     {
         if (empty($this->token)) {
             Log::error('SMS token is not configured.');
+
             return false;
         }
 
@@ -50,6 +52,7 @@ class SmsService
                     'to' => $to,
                     'response' => $result,
                 ]);
+
                 return true;
             }
 
@@ -61,10 +64,11 @@ class SmsService
 
             return false;
         } catch (\Exception $e) {
-            Log::error('SMS service error: ' . $e->getMessage(), [
+            Log::error('SMS service error: '.$e->getMessage(), [
                 'to' => $to,
                 'exception' => $e,
             ]);
+
             return false;
         }
     }
