@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exports\ScholarshipsExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StoreScholarshipRequest;
 use App\Http\Requests\Api\UpdateScholarshipRequest;
 use App\Http\Resources\Api\ScholarshipResource;
 use App\Models\Scholarship;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ScholarshipController extends Controller
 {
@@ -20,9 +24,7 @@ class ScholarshipController extends Controller
         $query = Scholarship::query()->orderBy('sort_order')->orderBy('id');
 
         if ($request->user()?->isSuperAdmin()) {
-            if ($request->has('is_active')) {
-                $query->where('is_active', $request->boolean('is_active'));
-            }
+            $this->applyListFilters($query, $request);
             $scholarships = $query->get();
         } else {
             $query->where('is_active', true);
@@ -90,5 +92,32 @@ class ScholarshipController extends Controller
         $scholarship->delete();
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * Download the list as an Excel file (super admin only).
+     */
+    public function export(Request $request): BinaryFileResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $query = Scholarship::query()->orderBy('sort_order')->orderBy('id');
+        $this->applyListFilters($query, $request);
+
+        return Excel::download(new ScholarshipsExport($query), 'scholarships-'.now()->format('Y-m-d').'.xlsx');
+    }
+
+    /**
+     * Filters shared by the list endpoint and its Excel export.
+     *
+     * @param  Builder<Scholarship>  $query
+     */
+    private function applyListFilters(Builder $query, Request $request): void
+    {
+        if ($request->has('is_active')) {
+            $query->where('is_active', $request->boolean('is_active'));
+        }
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\PaymentStatus;
+use App\Exports\PaymentsExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StorePaymentRequest;
 use App\Http\Requests\Api\UpdatePaymentRequest;
@@ -11,10 +12,13 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Notifications\PaymentApprovedSms;
 use App\Services\MoneyReceiptService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PaymentController extends Controller
 {
@@ -53,13 +57,7 @@ class PaymentController extends Controller
 
         // Super admins can filter by status and member_id
         if ($user->isSuperAdmin()) {
-            if ($request->has('status')) {
-                $query->where('status', $request->status);
-            }
-
-            if ($request->has('member_id')) {
-                $query->where('member_id', $request->member_id);
-            }
+            $this->applyListFilters($query, $request);
         }
 
         $perPage = min(10000, max(1, $request->integer('per_page', 15)));
@@ -289,5 +287,36 @@ class PaymentController extends Controller
             'address' => $membershipApplication?->present_address ?? '',
             'mobile_number' => $membershipApplication?->mobile_number ?? '',
         ]);
+    }
+
+    /**
+     * Download the list as an Excel file (super admin only).
+     */
+    public function export(Request $request): BinaryFileResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $query = Payment::query()->with('approvedBy')->latest();
+        $this->applyListFilters($query, $request);
+
+        return Excel::download(new PaymentsExport($query), 'payments-'.now()->format('Y-m-d').'.xlsx');
+    }
+
+    /**
+     * Filters shared by the list endpoint and its Excel export.
+     *
+     * @param  Builder<Payment>  $query
+     */
+    private function applyListFilters(Builder $query, Request $request): void
+    {
+        if ($request->has('status')) {
+            $query->where('status', $request->status);
+        }
+
+        if ($request->has('member_id')) {
+            $query->where('member_id', $request->member_id);
+        }
     }
 }

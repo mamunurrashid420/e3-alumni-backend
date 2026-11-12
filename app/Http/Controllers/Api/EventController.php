@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\EventStatus;
+use App\Exports\EventRegistrationsExport;
+use App\Exports\EventsExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StoreEventGuestRegistrationRequest;
 use App\Http\Requests\Api\StoreEventRegistrationRequest;
@@ -13,10 +15,14 @@ use App\Http\Resources\Api\EventRegistrationResource;
 use App\Http\Resources\Api\EventResource;
 use App\Models\Event;
 use App\Models\EventPhoto;
+use App\Models\EventRegistration;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class EventController extends Controller
 {
@@ -26,15 +32,7 @@ class EventController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = Event::query()->withCount('registrations');
-
-        $status = $request->query('status');
-        if ($status && in_array($status, ['open', 'closed'], true)) {
-            $query->where('status', $status);
-        }
-
-        if ($request->boolean('upcoming')) {
-            $query->open()->upcoming();
-        }
+        $this->applyListFilters($query, $request);
 
         $query->orderBy('event_at', 'desc');
 
@@ -321,5 +319,51 @@ class EventController extends Controller
         $registrations = $query->paginate($request->integer('per_page', 15));
 
         return EventRegistrationResource::collection($registrations)->response();
+    }
+
+    /**
+     * Download the list as an Excel file (super admin only).
+     */
+    public function export(Request $request): BinaryFileResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $query = Event::query()->withCount('registrations')->orderBy('event_at', 'desc');
+        $this->applyListFilters($query, $request);
+
+        return Excel::download(new EventsExport($query), 'events-'.now()->format('Y-m-d').'.xlsx');
+    }
+
+    /**
+     * Download an event's registrations as an Excel file (super admin only).
+     */
+    public function exportRegistrations(Request $request, Event $event): BinaryFileResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $query = EventRegistration::query()->where('event_id', $event->id)->with('user')->orderBy('registered_at', 'desc');
+
+        return Excel::download(new EventRegistrationsExport($query), 'event-'.$event->id.'-registrations-'.now()->format('Y-m-d').'.xlsx');
+    }
+
+    /**
+     * Filters shared by the list endpoint and its Excel export.
+     *
+     * @param  Builder<Event>  $query
+     */
+    private function applyListFilters(Builder $query, Request $request): void
+    {
+        $status = $request->query('status');
+        if ($status && in_array($status, ['open', 'closed'], true)) {
+            $query->where('status', $status);
+        }
+
+        if ($request->boolean('upcoming')) {
+            $query->open()->upcoming();
+        }
     }
 }

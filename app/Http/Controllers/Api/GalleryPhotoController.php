@@ -2,15 +2,19 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exports\GalleryPhotosExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StoreGalleryPhotoRequest;
 use App\Http\Requests\Api\UpdateGalleryPhotoRequest;
 use App\Http\Resources\Api\GalleryPhotoResource;
 use App\Models\GalleryPhoto;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
 
@@ -23,9 +27,7 @@ class GalleryPhotoController extends Controller
     {
         $query = GalleryPhoto::query()->orderBy('sort_order')->orderBy('id');
 
-        if ($request->filled('category')) {
-            $query->where('category', $request->category);
-        }
+        $this->applyListFilters($query, $request);
 
         $photos = $query->get();
 
@@ -133,5 +135,32 @@ class GalleryPhotoController extends Controller
         $galleryPhoto->delete();
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * Download the list as an Excel file (super admin only).
+     */
+    public function export(Request $request): BinaryFileResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $query = GalleryPhoto::query()->orderBy('sort_order')->orderBy('id');
+        $this->applyListFilters($query, $request);
+
+        return Excel::download(new GalleryPhotosExport($query), 'gallery-'.now()->format('Y-m-d').'.xlsx');
+    }
+
+    /**
+     * Filters shared by the list endpoint and its Excel export.
+     *
+     * @param  Builder<GalleryPhoto>  $query
+     */
+    private function applyListFilters(Builder $query, Request $request): void
+    {
+        if ($request->filled('category')) {
+            $query->where('category', $request->category);
+        }
     }
 }

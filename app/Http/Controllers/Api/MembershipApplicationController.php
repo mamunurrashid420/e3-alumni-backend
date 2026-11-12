@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\MembershipApplicationStatus;
+use App\Exports\MembershipApplicationsExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StoreMembershipApplicationRequest;
 use App\Http\Requests\Api\UpdateMembershipApplicationRequest;
@@ -13,12 +14,15 @@ use App\Models\MembershipApplication;
 use App\Models\User;
 use App\Notifications\MembershipApprovedSms;
 use App\UserRole;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class MembershipApplicationController extends Controller
 {
@@ -33,9 +37,7 @@ class MembershipApplicationController extends Controller
 
         $query = MembershipApplication::query();
 
-        if ($request->has('status')) {
-            $query->where('status', $request->status);
-        }
+        $this->applyListFilters($query, $request);
 
         $perPage = min(10000, max(1, $request->integer('per_page', 15)));
         $applications = $query->latest()->paginate($perPage);
@@ -366,5 +368,32 @@ class MembershipApplicationController extends Controller
         }
 
         return $yearlyFee * (int) $paymentYears;
+    }
+
+    /**
+     * Download the list as an Excel file (super admin only).
+     */
+    public function export(Request $request): BinaryFileResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $query = MembershipApplication::query()->with('approvedBy')->latest();
+        $this->applyListFilters($query, $request);
+
+        return Excel::download(new MembershipApplicationsExport($query), 'membership-applications-'.now()->format('Y-m-d').'.xlsx');
+    }
+
+    /**
+     * Filters shared by the list endpoint and its Excel export.
+     *
+     * @param  Builder<MembershipApplication>  $query
+     */
+    private function applyListFilters(Builder $query, Request $request): void
+    {
+        if ($request->has('status')) {
+            $query->where('status', $request->status);
+        }
     }
 }

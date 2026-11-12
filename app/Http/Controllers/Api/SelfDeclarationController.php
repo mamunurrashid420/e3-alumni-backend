@@ -3,14 +3,18 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\SelfDeclarationStatus;
+use App\Exports\SelfDeclarationsExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StoreSelfDeclarationRequest;
 use App\Http\Resources\Api\SelfDeclarationResource;
 use App\Models\SelfDeclaration;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class SelfDeclarationController extends Controller
 {
@@ -25,9 +29,7 @@ class SelfDeclarationController extends Controller
 
         $query = SelfDeclaration::query()->with(['user', 'secondaryMemberType', 'approvedBy']);
 
-        if ($request->has('status')) {
-            $query->where('status', $request->status);
-        }
+        $this->applyListFilters($query, $request);
 
         $perPage = min(10000, max(1, $request->integer('per_page', 15)));
         $selfDeclarations = $query->latest()->paginate($perPage);
@@ -161,5 +163,32 @@ class SelfDeclarationController extends Controller
             'message' => 'Self-declaration rejected successfully.',
             'self_declaration' => new SelfDeclarationResource($selfDeclaration),
         ]);
+    }
+
+    /**
+     * Download the list as an Excel file (super admin only).
+     */
+    public function export(Request $request): BinaryFileResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $query = SelfDeclaration::query()->with(['user', 'secondaryMemberType', 'approvedBy'])->latest();
+        $this->applyListFilters($query, $request);
+
+        return Excel::download(new SelfDeclarationsExport($query), 'self-declarations-'.now()->format('Y-m-d').'.xlsx');
+    }
+
+    /**
+     * Filters shared by the list endpoint and its Excel export.
+     *
+     * @param  Builder<SelfDeclaration>  $query
+     */
+    private function applyListFilters(Builder $query, Request $request): void
+    {
+        if ($request->has('status')) {
+            $query->where('status', $request->status);
+        }
     }
 }

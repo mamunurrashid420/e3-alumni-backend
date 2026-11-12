@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exports\AdvisoryBodyMembersExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StoreAdvisoryBodyMemberRequest;
 use App\Http\Requests\Api\UpdateAdvisoryBodyMemberRequest;
 use App\Http\Resources\Api\AdvisoryBodyMemberResource;
 use App\Models\AdvisoryBodyMember;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class AdvisoryBodyMemberController extends Controller
 {
@@ -101,5 +105,19 @@ class AdvisoryBodyMemberController extends Controller
         $advisoryBodyMember->delete();
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * Download the list as an Excel file (super admin only).
+     */
+    public function export(Request $request): BinaryFileResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $query = AdvisoryBodyMember::query()->orderBy('sort_order');
+
+        return Excel::download(new AdvisoryBodyMembersExport($query), 'advisory-body-'.now()->format('Y-m-d').'.xlsx');
     }
 }

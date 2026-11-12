@@ -25,6 +25,27 @@ use App\Http\Controllers\Api\UserController;
 use App\Http\Middleware\OptionalSanctumAuth;
 use Illuminate\Support\Facades\Route;
 
+// Admin Excel exports. Registered first so "export" is not captured by public {model} routes such as /events/{event}.
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/membership-applications/export', [MembershipApplicationController::class, 'export']);
+    Route::get('/members/export', [UserController::class, 'export']);
+    Route::get('/payments/export', [PaymentController::class, 'export']);
+    Route::get('/self-declarations/export', [SelfDeclarationController::class, 'export']);
+    Route::get('/scholarships/export', [ScholarshipController::class, 'export']);
+    Route::get('/scholarship-applications/export', [ScholarshipApplicationController::class, 'export']);
+    Route::get('/downloads/export', [DownloadController::class, 'export']);
+    Route::get('/gallery-photos/export', [GalleryPhotoController::class, 'export']);
+    Route::get('/notices/export', [NoticeController::class, 'export']);
+    Route::get('/news/export', [NewsController::class, 'export']);
+    Route::get('/jobs/export', [JobController::class, 'export']);
+    Route::get('/events/export', [EventController::class, 'export']);
+    Route::get('/events/{event}/registrations/export', [EventController::class, 'exportRegistrations']);
+    Route::get('/about/convening-committee/export', [ConveningCommitteeMemberController::class, 'export']);
+    Route::get('/about/advisory-body/export', [AdvisoryBodyMemberController::class, 'export']);
+    Route::get('/about/honor-board/export', [HonorBoardEntryController::class, 'export']);
+    Route::get('/about/batch-representatives/export', [BatchRepresentativeController::class, 'export']);
+});
+
 Route::get('/user', [UserController::class, 'showCurrentUser'])->middleware('auth:sanctum');
 
 Route::put('/user', [UserController::class, 'updateProfile'])->middleware('auth:sanctum');

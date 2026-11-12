@@ -1,0 +1,162 @@
+<?php
+
+use App\Enums\PaymentStatus;
+use App\Exports\AdminListExport;
+use App\Models\Event;
+use App\Models\EventRegistration;
+use App\Models\MemberProfile;
+use App\Models\MembershipApplication;
+use App\Models\Payment;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Maatwebsite\Excel\Facades\Excel;
+
+uses(RefreshDatabase::class);
+
+dataset('export endpoints', [
+    'membership applications' => ['/api/membership-applications/export', 'membership-applications'],
+    'members' => ['/api/members/export', 'members'],
+    'blood donors' => ['/api/members/export?blood_donors=1', 'blood-donors'],
+    'payments' => ['/api/payments/export', 'payments'],
+    'self declarations' => ['/api/self-declarations/export', 'self-declarations'],
+    'scholarships' => ['/api/scholarships/export', 'scholarships'],
+    'scholarship applications' => ['/api/scholarship-applications/export', 'scholarship-applications'],
+    'downloads' => ['/api/downloads/export', 'downloads'],
+    'gallery' => ['/api/gallery-photos/export', 'gallery'],
+    'notices' => ['/api/notices/export', 'notices'],
+    'news' => ['/api/news/export', 'news'],
+    'jobs' => ['/api/jobs/export', 'jobs'],
+    'events' => ['/api/events/export', 'events'],
+    'convening committee' => ['/api/about/convening-committee/export', 'convening-committee'],
+    'advisory body' => ['/api/about/advisory-body/export', 'advisory-body'],
+    'honor board' => ['/api/about/honor-board/export', 'honor-board'],
+    'batch representatives' => ['/api/about/batch-representatives/export', 'batch-representatives'],
+]);
+
+/**
+ * Rows of an export as heading => value arrays.
+ *
+ * @return list<array<string, mixed>>
+ */
+function exportRows(AdminListExport $export): array
+{
+    return $export->query()->get()
+        ->map(fn ($model): array => array_combine($export->headings(), $export->map($model)))
+        ->all();
+}
+
+it('downloads a real xlsx file for super admins', function (string $url, string $prefix) {
+    $superAdmin = User::factory()->superAdmin()->create();
+
+    $response = $this->actingAs($superAdmin, 'sanctum')->get($url);
+
+    $response->assertOk()->assertDownload($prefix.'-'.now()->format('Y-m-d').'.xlsx');
+    expect($response->headers->get('content-type'))->toContain('spreadsheetml');
+})->with('export endpoints');
+
+it('forbids members from exporting', function (string $url) {
+    $member = User::factory()->member()->create();
+
+    $this->actingAs($member, 'sanctum')->getJson($url)->assertForbidden();
+})->with('export endpoints');
+
+it('requires authentication to export', function (string $url) {
+    $this->getJson($url)->assertUnauthorized();
+})->with('export endpoints');
+
+it('exports membership applications with the list status filter and file links', function () {
+    Excel::fake();
+    $superAdmin = User::factory()->superAdmin()->create();
+    MembershipApplication::factory()->approved()->create(['full_name' => 'Approved Person', 'photo' => 'membership-applications/photo.jpg']);
+    MembershipApplication::factory()->pending()->create(['full_name' => 'Pending Person']);
+
+    $this->actingAs($superAdmin, 'sanctum')
+        ->get('/api/membership-applications/export?status=APPROVED')
+        ->assertOk();
+
+    Excel::assertDownloaded('membership-applications-'.now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
+        $rows = exportRows($export);
+
+        return count($rows) === 1
+            && $rows[0]['Full Name'] === 'Approved Person'
+            && $rows[0]['Status'] === 'APPROVED'
+            && str_ends_with($rows[0]['Photo'], '/storage/membership-applications/photo.jpg');
+    });
+});
+
+it('exports members with profile fields and the search filter', function () {
+    Excel::fake();
+    $superAdmin = User::factory()->superAdmin()->create();
+    $alice = User::factory()->member()->create(['name' => 'Alice Alumni', 'member_id' => 'G-2005-0001']);
+    MemberProfile::create(['user_id' => $alice->id, 'blood_group' => 'O+', 'comments' => 'Lives abroad']);
+    User::factory()->member()->create(['name' => 'Bob Batch', 'member_id' => 'G-2006-0002']);
+
+    $this->actingAs($superAdmin, 'sanctum')->get('/api/members/export?search=alice')->assertOk();
+
+    Excel::assertDownloaded('members-'.now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
+        $rows = exportRows($export);
+
+        return count($rows) === 1
+            && $rows[0]['Member ID'] === 'G-2005-0001'
+            && $rows[0]['Blood Group'] === 'O+'
+            && $rows[0]['Comments'] === 'Lives abroad'
+            && $rows[0]['Account'] === 'Active';
+    });
+});
+
+it('exports only blood donors of the requested group', function () {
+    Excel::fake();
+    $superAdmin = User::factory()->superAdmin()->create();
+    foreach (['A+' => 'G-2005-0001', 'B+' => 'G-2005-0002'] as $group => $memberId) {
+        $member = User::factory()->member()->create(['member_id' => $memberId]);
+        MemberProfile::create(['user_id' => $member->id, 'blood_group' => $group]);
+    }
+    User::factory()->member()->create(['member_id' => 'G-2005-0003']);
+
+    $this->actingAs($superAdmin, 'sanctum')->get('/api/members/export?blood_donors=1&blood_group=a%2B')->assertOk();
+
+    Excel::assertDownloaded('blood-donors-'.now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
+        $rows = exportRows($export);
+
+        return count($rows) === 1 && $rows[0]['Member ID'] === 'G-2005-0001';
+    });
+});
+
+it('exports payments filtered by status', function () {
+    Excel::fake();
+    $superAdmin = User::factory()->superAdmin()->create();
+    Payment::factory()->create(['status' => PaymentStatus::Approved, 'name' => 'Paid Member']);
+    Payment::factory()->create(['status' => PaymentStatus::Rejected, 'name' => 'Rejected Member']);
+
+    $this->actingAs($superAdmin, 'sanctum')->get('/api/payments/export?status=APPROVED')->assertOk();
+
+    Excel::assertDownloaded('payments-'.now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
+        $rows = exportRows($export);
+
+        return count($rows) === 1 && $rows[0]['Name'] === 'Paid Member' && $rows[0]['Status'] === 'APPROVED';
+    });
+});
+
+it("exports only the selected event's registrations", function () {
+    Excel::fake();
+    $superAdmin = User::factory()->superAdmin()->create();
+    $event = Event::factory()->create();
+    $otherEvent = Event::factory()->create();
+    EventRegistration::create(['event_id' => $event->id, 'name' => 'Guest One', 'phone' => '01711111111', 'registered_at' => now(), 'guest_count' => 2]);
+    EventRegistration::create(['event_id' => $otherEvent->id, 'name' => 'Someone Else', 'registered_at' => now()]);
+
+    $this->actingAs($superAdmin, 'sanctum')->get("/api/events/{$event->id}/registrations/export")->assertOk();
+
+    Excel::assertDownloaded("event-{$event->id}-registrations-".now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
+        $rows = exportRows($export);
+
+        return count($rows) === 1 && $rows[0]['Name'] === 'Guest One' && $rows[0]['Guests'] === 2;
+    });
+});
+
+it('forbids members from exporting event registrations', function () {
+    $member = User::factory()->member()->create();
+    $event = Event::factory()->create();
+
+    $this->actingAs($member, 'sanctum')->getJson("/api/events/{$event->id}/registrations/export")->assertForbidden();
+});

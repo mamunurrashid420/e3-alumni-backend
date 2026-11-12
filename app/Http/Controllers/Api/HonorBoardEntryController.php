@@ -2,15 +2,19 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exports\HonorBoardEntriesExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StoreHonorBoardEntryRequest;
 use App\Http\Requests\Api\UpdateHonorBoardEntryRequest;
 use App\Http\Resources\Api\HonorBoardEntryResource;
 use App\Models\HonorBoardEntry;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class HonorBoardEntryController extends Controller
 {
@@ -21,9 +25,7 @@ class HonorBoardEntryController extends Controller
     {
         $query = HonorBoardEntry::query()->orderBy('sort_order');
 
-        if ($request->filled('role')) {
-            $query->where('role', $request->role);
-        }
+        $this->applyListFilters($query, $request);
 
         $entries = $query->get();
 
@@ -108,5 +110,32 @@ class HonorBoardEntryController extends Controller
         $honorBoardEntry->delete();
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * Download the list as an Excel file (super admin only).
+     */
+    public function export(Request $request): BinaryFileResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $query = HonorBoardEntry::query()->orderBy('sort_order');
+        $this->applyListFilters($query, $request);
+
+        return Excel::download(new HonorBoardEntriesExport($query), 'honor-board-'.now()->format('Y-m-d').'.xlsx');
+    }
+
+    /**
+     * Filters shared by the list endpoint and its Excel export.
+     *
+     * @param  Builder<HonorBoardEntry>  $query
+     */
+    private function applyListFilters(Builder $query, Request $request): void
+    {
+        if ($request->filled('role')) {
+            $query->where('role', $request->role);
+        }
     }
 }

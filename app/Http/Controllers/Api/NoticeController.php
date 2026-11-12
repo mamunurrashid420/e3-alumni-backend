@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exports\NoticesExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StoreNoticeRequest;
 use App\Http\Requests\Api\UpdateNoticeRequest;
@@ -9,6 +10,8 @@ use App\Http\Resources\Api\NoticeResource;
 use App\Models\Notice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class NoticeController extends Controller
 {
@@ -92,5 +95,19 @@ class NoticeController extends Controller
         $notice->delete();
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * Download the list as an Excel file (super admin only).
+     */
+    public function export(Request $request): BinaryFileResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $query = Notice::query()->orderBy('sort_order')->orderBy('id');
+
+        return Excel::download(new NoticesExport($query), 'notices-'.now()->format('Y-m-d').'.xlsx');
     }
 }

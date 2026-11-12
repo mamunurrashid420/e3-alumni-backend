@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exports\DownloadsExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StoreDownloadRequest;
 use App\Http\Requests\Api\UpdateDownloadRequest;
 use App\Http\Resources\Api\DownloadResource;
 use App\Models\Download;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class DownloadController extends Controller
 {
@@ -106,5 +110,19 @@ class DownloadController extends Controller
         $download->delete();
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * Download the list as an Excel file (super admin only).
+     */
+    public function export(Request $request): BinaryFileResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $query = Download::query()->orderBy('sort_order');
+
+        return Excel::download(new DownloadsExport($query), 'downloads-'.now()->format('Y-m-d').'.xlsx');
     }
 }

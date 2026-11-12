@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exports\MembersExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\RenewMembershipRequest;
 use App\Http\Requests\Api\UpdateMemberProfileRequest;
@@ -13,11 +14,14 @@ use App\Models\MemberProfile;
 use App\Models\User;
 use App\Notifications\MembershipApprovedSms;
 use App\UserRole;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class UserController extends Controller
 {
@@ -111,28 +115,7 @@ class UserController extends Controller
         }
 
         $query = User::query()->where('role', UserRole::Member)->with(['secondaryMemberType', 'memberProfile']);
-
-        if ($request->has('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->whereRaw('LOWER(name) LIKE ?', ['%'.strtolower($search).'%'])
-                    ->orWhereRaw('LOWER(email) LIKE ?', ['%'.strtolower($search).'%'])
-                    ->orWhereRaw('LOWER(member_id) LIKE ?', ['%'.strtolower($search).'%']);
-            });
-        }
-
-        if ($request->has('primary_member_type')) {
-            $query->where('primary_member_type', $request->primary_member_type);
-        }
-
-        if ($request->boolean('blood_donors')) {
-            $query->whereHas('memberProfile', function ($q) use ($request) {
-                $q->whereNotNull('blood_group')->where('blood_group', '!=', '');
-                if ($request->filled('blood_group')) {
-                    $q->whereRaw('UPPER(blood_group) = ?', [strtoupper($request->blood_group)]);
-                }
-            });
-        }
+        $this->applyListFilters($query, $request);
 
         $perPage = min(10000, max(1, $request->integer('per_page', 15)));
         $members = $query->latest()->paginate($perPage);
@@ -323,5 +306,50 @@ class UserController extends Controller
         $user->delete();
 
         return response()->json(['message' => 'Member deleted successfully.'], 200);
+    }
+
+    /**
+     * Download the member list (or blood donors with blood_donors=1) as an Excel file (super admin only).
+     */
+    public function export(Request $request): BinaryFileResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $query = User::query()->where('role', UserRole::Member)->with(['secondaryMemberType', 'memberProfile'])->latest();
+        $this->applyListFilters($query, $request);
+
+        return Excel::download(new MembersExport($query), ($request->boolean('blood_donors') ? 'blood-donors' : 'members').'-'.now()->format('Y-m-d').'.xlsx');
+    }
+
+    /**
+     * Filters shared by the list endpoint and its Excel export.
+     *
+     * @param  Builder<User>  $query
+     */
+    private function applyListFilters(Builder $query, Request $request): void
+    {
+        if ($request->has('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->whereRaw('LOWER(name) LIKE ?', ['%'.strtolower($search).'%'])
+                    ->orWhereRaw('LOWER(email) LIKE ?', ['%'.strtolower($search).'%'])
+                    ->orWhereRaw('LOWER(member_id) LIKE ?', ['%'.strtolower($search).'%']);
+            });
+        }
+
+        if ($request->has('primary_member_type')) {
+            $query->where('primary_member_type', $request->primary_member_type);
+        }
+
+        if ($request->boolean('blood_donors')) {
+            $query->whereHas('memberProfile', function ($q) use ($request) {
+                $q->whereNotNull('blood_group')->where('blood_group', '!=', '');
+                if ($request->filled('blood_group')) {
+                    $q->whereRaw('UPPER(blood_group) = ?', [strtoupper($request->blood_group)]);
+                }
+            });
+        }
     }
 }
