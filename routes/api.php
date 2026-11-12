@@ -26,7 +26,7 @@ use App\Http\Middleware\OptionalSanctumAuth;
 use Illuminate\Support\Facades\Route;
 
 // Admin Excel exports. Registered first so "export" is not captured by public {model} routes such as /events/{event}.
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'super_admin'])->group(function () {
     Route::get('/membership-applications/export', [MembershipApplicationController::class, 'export']);
     Route::get('/members/export', [UserController::class, 'export']);
     Route::get('/payments/export', [PaymentController::class, 'export']);
@@ -104,11 +104,11 @@ Route::get('/jobs/{job}', [JobController::class, 'showPublic']);
 
 // Events (public read)
 Route::get('/events', [EventController::class, 'index']);
-Route::get('/events/{event}/registrations', [EventController::class, 'registrations'])->middleware('auth:sanctum');
+Route::get('/events/{event}/registrations', [EventController::class, 'registrations'])->middleware(['auth:sanctum', 'super_admin']);
 Route::get('/events/{event}', [EventController::class, 'show'])->middleware(OptionalSanctumAuth::class);
 Route::post('/events/{event}/register-guest', [EventController::class, 'registerGuest']);
 
-// Protected routes
+// Authenticated routes for any signed-in user (members and super admins)
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
 
@@ -120,110 +120,115 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/', [TokenController::class, 'destroyAll']);
     });
 
-    // Membership application routes (super admin only)
-    Route::get('/membership-applications', [MembershipApplicationController::class, 'index']);
-    Route::get('/membership-applications/summary', [MembershipApplicationController::class, 'summary']);
-    Route::get('/membership-applications/{membershipApplication}', [MembershipApplicationController::class, 'show']);
-    Route::put('/membership-applications/{membershipApplication}', [MembershipApplicationController::class, 'update']);
-    Route::post('/membership-applications/{membershipApplication}/approve', [MembershipApplicationController::class, 'approve']);
-    Route::post('/membership-applications/{membershipApplication}/reject', [MembershipApplicationController::class, 'reject']);
-
-    // Member management routes (super admin only)
-    Route::get('/members', [UserController::class, 'index']);
-    Route::get('/members/{user}', [UserController::class, 'show']);
-    Route::put('/members/{user}', [UserController::class, 'update']);
-    Route::put('/members/{user}/profile', [UserController::class, 'updateMemberProfileForMember']);
-    Route::post('/members/{user}/resend-sms', [UserController::class, 'resendSms']);
-    Route::post('/members/{user}/renew-membership', [UserController::class, 'renewMembership']);
-    Route::post('/members/{user}/disable', [UserController::class, 'disable']);
-    Route::post('/members/{user}/enable', [UserController::class, 'enable']);
-    Route::delete('/members/{user}', [UserController::class, 'destroy']);
-
-    // Payment routes (super admin only)
+    // Payments: members list and view their own; super admin sees all
     Route::get('/payments', [PaymentController::class, 'index']);
-    Route::get('/payments/summary', [PaymentController::class, 'summary']);
-    Route::get('/payments/{payment}', [PaymentController::class, 'show']);
-    Route::put('/payments/{payment}', [PaymentController::class, 'update']);
-    Route::post('/payments/{payment}/approve', [PaymentController::class, 'approve']);
-    Route::post('/payments/{payment}/reject', [PaymentController::class, 'reject']);
+    Route::get('/payments/{payment}', [PaymentController::class, 'show'])->whereNumber('payment');
 
-    // Self-declaration routes
+    // Self-declaration (member submits)
     Route::post('/self-declarations', [SelfDeclarationController::class, 'store']);
-
-    // Self-declaration routes (super admin only)
-    Route::get('/self-declarations', [SelfDeclarationController::class, 'index']);
-    Route::get('/self-declarations/{selfDeclaration}', [SelfDeclarationController::class, 'show']);
-    Route::post('/self-declarations/{selfDeclaration}/approve', [SelfDeclarationController::class, 'approve']);
-    Route::post('/self-declarations/{selfDeclaration}/reject', [SelfDeclarationController::class, 'reject']);
-
-    // About Us content (super admin only)
-    Route::post('/about/convening-committee', [ConveningCommitteeMemberController::class, 'store']);
-    Route::get('/about/convening-committee/{conveningCommitteeMember}', [ConveningCommitteeMemberController::class, 'show']);
-    Route::put('/about/convening-committee/{conveningCommitteeMember}', [ConveningCommitteeMemberController::class, 'update']);
-    Route::delete('/about/convening-committee/{conveningCommitteeMember}', [ConveningCommitteeMemberController::class, 'destroy']);
-
-    Route::post('/about/advisory-body', [AdvisoryBodyMemberController::class, 'store']);
-    Route::get('/about/advisory-body/{advisoryBodyMember}', [AdvisoryBodyMemberController::class, 'show']);
-    Route::put('/about/advisory-body/{advisoryBodyMember}', [AdvisoryBodyMemberController::class, 'update']);
-    Route::delete('/about/advisory-body/{advisoryBodyMember}', [AdvisoryBodyMemberController::class, 'destroy']);
-
-    Route::post('/about/honor-board', [HonorBoardEntryController::class, 'store']);
-    Route::get('/about/honor-board/{honorBoardEntry}', [HonorBoardEntryController::class, 'show']);
-    Route::put('/about/honor-board/{honorBoardEntry}', [HonorBoardEntryController::class, 'update']);
-    Route::delete('/about/honor-board/{honorBoardEntry}', [HonorBoardEntryController::class, 'destroy']);
-
-    Route::post('/about/batch-representatives', [BatchRepresentativeController::class, 'store']);
-    Route::get('/about/batch-representatives/{batchRepresentative}', [BatchRepresentativeController::class, 'show']);
-    Route::put('/about/batch-representatives/{batchRepresentative}', [BatchRepresentativeController::class, 'update']);
-    Route::delete('/about/batch-representatives/{batchRepresentative}', [BatchRepresentativeController::class, 'destroy']);
 
     // Event registration (member only)
     Route::post('/events/{event}/register', [EventController::class, 'register']);
     Route::delete('/events/{event}/register', [EventController::class, 'unregister']);
 
-    // Gallery photos (super admin only)
-    Route::post('/gallery-photos', [GalleryPhotoController::class, 'store']);
-    Route::get('/gallery-photos/{galleryPhoto}', [GalleryPhotoController::class, 'show']);
-    Route::put('/gallery-photos/{galleryPhoto}', [GalleryPhotoController::class, 'update']);
-    Route::delete('/gallery-photos/{galleryPhoto}', [GalleryPhotoController::class, 'destroy']);
+    // Super admin only. Controllers also check the role inline.
+    Route::middleware('super_admin')->group(function () {
+        // Payment routes (super admin only)
+        Route::get('/payments/summary', [PaymentController::class, 'summary']);
+        Route::put('/payments/{payment}', [PaymentController::class, 'update']);
+        Route::post('/payments/{payment}/approve', [PaymentController::class, 'approve']);
+        Route::post('/payments/{payment}/reject', [PaymentController::class, 'reject']);
 
-    // Notices (super admin only)
-    Route::post('/notices', [NoticeController::class, 'store']);
-    Route::put('/notices/{notice}', [NoticeController::class, 'update']);
-    Route::delete('/notices/{notice}', [NoticeController::class, 'destroy']);
+        // Membership application routes (super admin only)
+        Route::get('/membership-applications', [MembershipApplicationController::class, 'index']);
+        Route::get('/membership-applications/summary', [MembershipApplicationController::class, 'summary']);
+        Route::get('/membership-applications/{membershipApplication}', [MembershipApplicationController::class, 'show']);
+        Route::put('/membership-applications/{membershipApplication}', [MembershipApplicationController::class, 'update']);
+        Route::post('/membership-applications/{membershipApplication}/approve', [MembershipApplicationController::class, 'approve']);
+        Route::post('/membership-applications/{membershipApplication}/reject', [MembershipApplicationController::class, 'reject']);
 
-    // News (super admin only)
-    Route::post('/news', [NewsController::class, 'store']);
-    Route::get('/news/{news}', [NewsController::class, 'show']);
-    Route::put('/news/{news}', [NewsController::class, 'update']);
-    Route::delete('/news/{news}', [NewsController::class, 'destroy']);
+        // Member management routes (super admin only)
+        Route::get('/members', [UserController::class, 'index']);
+        Route::get('/members/{user}', [UserController::class, 'show']);
+        Route::put('/members/{user}', [UserController::class, 'update']);
+        Route::put('/members/{user}/profile', [UserController::class, 'updateMemberProfileForMember']);
+        Route::post('/members/{user}/resend-sms', [UserController::class, 'resendSms']);
+        Route::post('/members/{user}/renew-membership', [UserController::class, 'renewMembership']);
+        Route::post('/members/{user}/disable', [UserController::class, 'disable']);
+        Route::post('/members/{user}/enable', [UserController::class, 'enable']);
+        Route::delete('/members/{user}', [UserController::class, 'destroy']);
 
-    // Job listings (super admin only; GET /jobs/{job} is public)
-    Route::post('/jobs', [JobController::class, 'store']);
-    Route::put('/jobs/{job}', [JobController::class, 'update']);
-    Route::delete('/jobs/{job}', [JobController::class, 'destroy']);
+        // Self-declaration routes (super admin only)
+        Route::get('/self-declarations', [SelfDeclarationController::class, 'index']);
+        Route::get('/self-declarations/{selfDeclaration}', [SelfDeclarationController::class, 'show']);
+        Route::post('/self-declarations/{selfDeclaration}/approve', [SelfDeclarationController::class, 'approve']);
+        Route::post('/self-declarations/{selfDeclaration}/reject', [SelfDeclarationController::class, 'reject']);
 
-    // Events (super admin only)
-    Route::post('/events', [EventController::class, 'store']);
-    Route::put('/events/{event}', [EventController::class, 'update']);
-    Route::delete('/events/{event}', [EventController::class, 'destroy']);
-    Route::delete('/events/{event}/photos/{eventPhoto}', [EventController::class, 'destroyPhoto']);
+        // About Us content (super admin only)
+        Route::post('/about/convening-committee', [ConveningCommitteeMemberController::class, 'store']);
+        Route::get('/about/convening-committee/{conveningCommitteeMember}', [ConveningCommitteeMemberController::class, 'show']);
+        Route::put('/about/convening-committee/{conveningCommitteeMember}', [ConveningCommitteeMemberController::class, 'update']);
+        Route::delete('/about/convening-committee/{conveningCommitteeMember}', [ConveningCommitteeMemberController::class, 'destroy']);
 
-    // Downloads (super admin only)
-    Route::post('/downloads', [DownloadController::class, 'store']);
-    Route::get('/downloads/{download}', [DownloadController::class, 'show']);
-    Route::put('/downloads/{download}', [DownloadController::class, 'update']);
-    Route::delete('/downloads/{download}', [DownloadController::class, 'destroy']);
+        Route::post('/about/advisory-body', [AdvisoryBodyMemberController::class, 'store']);
+        Route::get('/about/advisory-body/{advisoryBodyMember}', [AdvisoryBodyMemberController::class, 'show']);
+        Route::put('/about/advisory-body/{advisoryBodyMember}', [AdvisoryBodyMemberController::class, 'update']);
+        Route::delete('/about/advisory-body/{advisoryBodyMember}', [AdvisoryBodyMemberController::class, 'destroy']);
 
-    // Scholarships (super admin only)
-    Route::post('/scholarships', [ScholarshipController::class, 'store']);
-    Route::get('/scholarships/{scholarship}', [ScholarshipController::class, 'show']);
-    Route::put('/scholarships/{scholarship}', [ScholarshipController::class, 'update']);
-    Route::delete('/scholarships/{scholarship}', [ScholarshipController::class, 'destroy']);
+        Route::post('/about/honor-board', [HonorBoardEntryController::class, 'store']);
+        Route::get('/about/honor-board/{honorBoardEntry}', [HonorBoardEntryController::class, 'show']);
+        Route::put('/about/honor-board/{honorBoardEntry}', [HonorBoardEntryController::class, 'update']);
+        Route::delete('/about/honor-board/{honorBoardEntry}', [HonorBoardEntryController::class, 'destroy']);
 
-    // Scholarship applications (super admin only)
-    Route::get('/scholarship-applications', [ScholarshipApplicationController::class, 'index']);
-    Route::get('/scholarship-applications/{scholarshipApplication}', [ScholarshipApplicationController::class, 'show']);
-    Route::post('/scholarship-applications/{scholarshipApplication}/approve', [ScholarshipApplicationController::class, 'approve']);
-    Route::post('/scholarship-applications/{scholarshipApplication}/reject', [ScholarshipApplicationController::class, 'reject']);
+        Route::post('/about/batch-representatives', [BatchRepresentativeController::class, 'store']);
+        Route::get('/about/batch-representatives/{batchRepresentative}', [BatchRepresentativeController::class, 'show']);
+        Route::put('/about/batch-representatives/{batchRepresentative}', [BatchRepresentativeController::class, 'update']);
+        Route::delete('/about/batch-representatives/{batchRepresentative}', [BatchRepresentativeController::class, 'destroy']);
+
+        // Gallery photos (super admin only)
+        Route::post('/gallery-photos', [GalleryPhotoController::class, 'store']);
+        Route::get('/gallery-photos/{galleryPhoto}', [GalleryPhotoController::class, 'show']);
+        Route::put('/gallery-photos/{galleryPhoto}', [GalleryPhotoController::class, 'update']);
+        Route::delete('/gallery-photos/{galleryPhoto}', [GalleryPhotoController::class, 'destroy']);
+
+        // Notices (super admin only)
+        Route::post('/notices', [NoticeController::class, 'store']);
+        Route::put('/notices/{notice}', [NoticeController::class, 'update']);
+        Route::delete('/notices/{notice}', [NoticeController::class, 'destroy']);
+
+        // News (super admin only)
+        Route::post('/news', [NewsController::class, 'store']);
+        Route::get('/news/{news}', [NewsController::class, 'show']);
+        Route::put('/news/{news}', [NewsController::class, 'update']);
+        Route::delete('/news/{news}', [NewsController::class, 'destroy']);
+
+        // Job listings (super admin only; GET /jobs/{job} is public)
+        Route::post('/jobs', [JobController::class, 'store']);
+        Route::put('/jobs/{job}', [JobController::class, 'update']);
+        Route::delete('/jobs/{job}', [JobController::class, 'destroy']);
+
+        // Events (super admin only)
+        Route::post('/events', [EventController::class, 'store']);
+        Route::put('/events/{event}', [EventController::class, 'update']);
+        Route::delete('/events/{event}', [EventController::class, 'destroy']);
+        Route::delete('/events/{event}/photos/{eventPhoto}', [EventController::class, 'destroyPhoto']);
+
+        // Downloads (super admin only)
+        Route::post('/downloads', [DownloadController::class, 'store']);
+        Route::get('/downloads/{download}', [DownloadController::class, 'show']);
+        Route::put('/downloads/{download}', [DownloadController::class, 'update']);
+        Route::delete('/downloads/{download}', [DownloadController::class, 'destroy']);
+
+        // Scholarships (super admin only)
+        Route::post('/scholarships', [ScholarshipController::class, 'store']);
+        Route::get('/scholarships/{scholarship}', [ScholarshipController::class, 'show']);
+        Route::put('/scholarships/{scholarship}', [ScholarshipController::class, 'update']);
+        Route::delete('/scholarships/{scholarship}', [ScholarshipController::class, 'destroy']);
+
+        // Scholarship applications (super admin only)
+        Route::get('/scholarship-applications', [ScholarshipApplicationController::class, 'index']);
+        Route::get('/scholarship-applications/{scholarshipApplication}', [ScholarshipApplicationController::class, 'show']);
+        Route::post('/scholarship-applications/{scholarshipApplication}/approve', [ScholarshipApplicationController::class, 'approve']);
+        Route::post('/scholarship-applications/{scholarshipApplication}/reject', [ScholarshipApplicationController::class, 'reject']);
+    });
 });
