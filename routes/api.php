@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\CommitteeTermController;
 use App\Http\Controllers\Api\ConveningCommitteeMemberController;
 use App\Http\Controllers\Api\DownloadController;
 use App\Http\Controllers\Api\EventController;
+use App\Http\Controllers\Api\ExecutiveCommitteeMemberController;
 use App\Http\Controllers\Api\GalleryPhotoController;
 use App\Http\Controllers\Api\HomepageController;
 use App\Http\Controllers\Api\HonorBoardEntryController;
@@ -46,6 +47,7 @@ Route::middleware(['auth:sanctum', 'super_admin'])->group(function () {
     Route::get('/events/{event}/registrations/export', [EventController::class, 'exportRegistrations']);
     Route::get('/about/convening-committee/export', [ConveningCommitteeMemberController::class, 'export']);
     Route::get('/about/advisory-body/export', [AdvisoryBodyMemberController::class, 'export']);
+    Route::get('/executive-committee/export', [ExecutiveCommitteeMemberController::class, 'export']);
     Route::get('/about/honor-board/export', [HonorBoardEntryController::class, 'export']);
     Route::get('/about/batch-representatives/export', [BatchRepresentativeController::class, 'export']);
 });
@@ -190,6 +192,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/committee-terms', [CommitteeTermController::class, 'store']);
         Route::put('/committee-terms/{committeeTerm}', [CommitteeTermController::class, 'update']);
         Route::delete('/committee-terms/{committeeTerm}', [CommitteeTermController::class, 'destroy']);
+
+        Route::get('/executive-committee', [ExecutiveCommitteeMemberController::class, 'index']);
+        Route::post('/executive-committee', [ExecutiveCommitteeMemberController::class, 'store']);
+        Route::get('/executive-committee/{executiveCommitteeMember}', [ExecutiveCommitteeMemberController::class, 'show']);
+        Route::match(['put', 'post'], '/executive-committee/{executiveCommitteeMember}', [ExecutiveCommitteeMemberController::class, 'update']);
+        Route::delete('/executive-committee/{executiveCommitteeMember}', [ExecutiveCommitteeMemberController::class, 'destroy']);
 
         Route::post('/about/advisory-body', [AdvisoryBodyMemberController::class, 'store']);
         Route::get('/about/advisory-body/{advisoryBodyMember}', [AdvisoryBodyMemberController::class, 'show']);

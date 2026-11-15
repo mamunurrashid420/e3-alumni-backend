@@ -29,6 +29,7 @@ dataset('export endpoints', [
     'events' => ['/api/events/export', 'events'],
     'convening committee' => ['/api/about/convening-committee/export', 'convening-committee'],
     'advisory body' => ['/api/about/advisory-body/export', 'advisory-body'],
+    'executive committee' => ['/api/executive-committee/export', 'executive-committee'],
     'honor board' => ['/api/about/honor-board/export', 'honor-board'],
     'batch representatives' => ['/api/about/batch-representatives/export', 'batch-representatives'],
 ]);
