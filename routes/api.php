@@ -229,6 +229,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/scholarships/{scholarship}', [ScholarshipController::class, 'update']);
         Route::delete('/scholarships/{scholarship}', [ScholarshipController::class, 'destroy']);
 
+        // Site settings (super admin only; GET /site-settings is public)
+        Route::match(['put', 'post'], '/site-settings', [SiteSettingController::class, 'update']);
+        Route::get('/site-settings/changes', [SiteSettingController::class, 'changes']);
+
         // Scholarship applications (super admin only)
         Route::get('/scholarship-applications', [ScholarshipApplicationController::class, 'index']);
         Route::get('/scholarship-applications/{scholarshipApplication}', [ScholarshipApplicationController::class, 'show']);

@@ -3,8 +3,11 @@
 namespace App\Services;
 
 use App\Models\SiteSetting;
+use App\Models\SiteSettingChange;
+use App\Models\User;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -96,6 +99,49 @@ class SiteSettings
         }
 
         return $nested;
+    }
+
+    /**
+     * Save the given flat key => value pairs, logging one change row per key whose value changed.
+     *
+     * @param  array<string, mixed>  $values
+     * @return list<string> the keys that changed
+     */
+    public function update(array $values, User $by): array
+    {
+        $definitions = self::definitions();
+        $current = $this->all();
+        $changed = [];
+
+        DB::transaction(function () use ($values, $by, $definitions, $current, &$changed): void {
+            foreach ($values as $key => $value) {
+                if (! isset($definitions[$key])) {
+                    continue;
+                }
+
+                if ($definitions[$key]['kind'] === 'integer' && $value !== null) {
+                    $value = (int) $value;
+                }
+
+                if ($current[$key] === $value) {
+                    continue;
+                }
+
+                SiteSetting::query()->updateOrCreate(['key' => $key], ['value' => $value]);
+                SiteSettingChange::create([
+                    'key' => $key,
+                    'old_value' => $current[$key],
+                    'new_value' => $value,
+                    'user_id' => $by->id,
+                ]);
+
+                $changed[] = $key;
+            }
+        });
+
+        $this->forgetCache();
+
+        return $changed;
     }
 
     public function forgetCache(): void
