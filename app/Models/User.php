@@ -3,8 +3,11 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\MembershipApplicationStatus;
 use App\PrimaryMemberType;
 use App\UserRole;
+use Carbon\Carbon;
+use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -16,7 +19,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
+    /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
     /**
@@ -83,6 +86,24 @@ class User extends Authenticatable
     }
 
     /**
+     * Get the live password reset code, if one was requested.
+     */
+    public function passwordResetCode(): HasOne
+    {
+        return $this->hasOne(PasswordResetCode::class);
+    }
+
+    /**
+     * Find a user by login identifier: an email when it contains "@", otherwise a phone number.
+     */
+    public static function findByEmailOrPhone(string $value): ?self
+    {
+        return str_contains($value, '@')
+            ? static::where('email', $value)->first()
+            : static::where('phone', $value)->first();
+    }
+
+    /**
      * Get the self-declarations for this user.
      */
     public function selfDeclarations(): HasMany
@@ -105,8 +126,8 @@ class User extends Authenticatable
      */
     public function membershipApplication()
     {
-        $query = \App\Models\MembershipApplication::query()
-            ->where('status', \App\Enums\MembershipApplicationStatus::Approved);
+        $query = MembershipApplication::query()
+            ->where('status', MembershipApplicationStatus::Approved);
 
         if ($this->email) {
             $query->where('email', $this->email);
@@ -172,7 +193,7 @@ class User extends Authenticatable
      * Returns null for LIFETIME or when no approved application exists.
      * Uses stored membership_expires_at when set; otherwise computed from approved application.
      */
-    public function getMembershipExpiresAt(): ?\Carbon\Carbon
+    public function getMembershipExpiresAt(): ?Carbon
     {
         if (! $this->primary_member_type || $this->primary_member_type === PrimaryMemberType::Lifetime) {
             return null;
@@ -199,7 +220,7 @@ class User extends Authenticatable
      * Compute membership expiry date from approval date and number of years paid.
      * Expiry is the exact date/time: approved_at + payment_years (e.g. approved 2026-01-26 17:56:09, 1 year → 2027-01-26 17:56:09).
      */
-    public static function computeMembershipExpiresAt(?\Carbon\Carbon $approvedAt, int $paymentYears): ?\Carbon\Carbon
+    public static function computeMembershipExpiresAt(?Carbon $approvedAt, int $paymentYears): ?Carbon
     {
         if (! $approvedAt || $paymentYears < 1) {
             return null;
@@ -211,7 +232,7 @@ class User extends Authenticatable
     /**
      * Extend membership by the given number of years from the current expiry (or from now if expired/none).
      */
-    public function extendMembershipExpiryByYears(int $years): \Carbon\Carbon
+    public function extendMembershipExpiryByYears(int $years): Carbon
     {
         $current = $this->getMembershipExpiresAt();
         $base = ($current && $current->isFuture()) ? $current : now();

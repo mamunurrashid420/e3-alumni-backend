@@ -46,15 +46,7 @@ class AuthController extends Controller
      */
     public function login(LoginRequest $request): JsonResponse
     {
-        $emailOrPhone = $request->email_or_phone;
-
-        // Determine if input is email (contains @) or phone
-        $isEmail = str_contains($emailOrPhone, '@');
-
-        // Find user by email or phone
-        $user = $isEmail
-            ? User::where('email', $emailOrPhone)->first()
-            : User::where('phone', $emailOrPhone)->first();
+        $user = User::findByEmailOrPhone($request->email_or_phone);
 
         if (! $user || ! Hash::check($request->password, $user->password)) {
             throw ValidationException::withMessages([

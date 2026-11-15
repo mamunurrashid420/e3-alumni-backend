@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\MembershipApplicationController;
 use App\Http\Controllers\Api\MemberTypeController;
 use App\Http\Controllers\Api\NewsController;
 use App\Http\Controllers\Api\NoticeController;
+use App\Http\Controllers\Api\PasswordController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProgramController;
 use App\Http\Controllers\Api\PublicMemberController;
@@ -56,6 +57,7 @@ Route::match(['put', 'post'], '/user/profile', [UserController::class, 'updateMe
 // Authentication routes
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
+Route::post('/forgot-password', [PasswordController::class, 'forgot'])->middleware('throttle:forgot-password');
 
 // Membership application routes (public)
 Route::post('/membership-applications', [MembershipApplicationController::class, 'store']);
