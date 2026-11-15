@@ -17,6 +17,7 @@ class AdvisoryBodyMemberResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'committee_term_id' => $this->committee_term_id,
             'name' => $this->name,
             'mobile_number' => $this->mobile_number,
             'designation' => $this->designation,

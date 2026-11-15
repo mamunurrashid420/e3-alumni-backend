@@ -110,6 +110,39 @@ class CommitteeTerm extends Model
         $query->whereDate('starts_on', '<=', today()->toDateString());
     }
 
+    /**
+     * The term a public roster page asks for: the given id (404 if missing, or upcoming and not allowed), else
+     * the current term. Null when there are no terms.
+     */
+    public static function forRoster(?int $termId, bool $includeUpcoming): ?self
+    {
+        if ($termId === null) {
+            return static::current();
+        }
+
+        $term = static::find($termId);
+        if (! $term || (! $includeUpcoming && ! $term->hasStarted())) {
+            abort(404, 'Committee term not found.');
+        }
+
+        return $term;
+    }
+
+    /**
+     * Limit this term's executive entries to the people its page shows: those serving today while the term
+     * runs, the archive roster once it has ended, everyone for an upcoming term.
+     *
+     * @param  Builder<ExecutiveCommitteeMember>  $entries
+     */
+    public function applyRosterFilter(Builder $entries): void
+    {
+        if ($this->containsToday()) {
+            $entries->servingOn(today()->toDateString());
+        } elseif ($this->hasEnded()) {
+            $entries->shownInArchive();
+        }
+    }
+
     public function containsToday(): bool
     {
         return $this->hasStarted() && ! $this->hasEnded();

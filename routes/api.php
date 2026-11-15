@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\NoticeController;
 use App\Http\Controllers\Api\PasswordController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProgramController;
+use App\Http\Controllers\Api\PublicExecutiveCommitteeController;
 use App\Http\Controllers\Api\PublicMemberController;
 use App\Http\Controllers\Api\ScholarshipApplicationController;
 use App\Http\Controllers\Api\ScholarshipController;
@@ -80,7 +81,8 @@ Route::post('/scholarship-applications', [ScholarshipApplicationController::clas
 Route::get('/about/members', [PublicMemberController::class, 'index']);
 Route::get('/about/members/batch-years', [PublicMemberController::class, 'batchYears']);
 Route::get('/about/convening-committee', [ConveningCommitteeMemberController::class, 'index']);
-Route::get('/about/advisory-body', [AdvisoryBodyMemberController::class, 'index']);
+Route::get('/about/advisory-body', [AdvisoryBodyMemberController::class, 'index'])->middleware(OptionalSanctumAuth::class);
+Route::get('/about/executive-committee', [PublicExecutiveCommitteeController::class, 'index'])->middleware(OptionalSanctumAuth::class);
 
 // Committee terms (public: started terms; with auth super_admin sees all)
 Route::get('/committee-terms', [CommitteeTermController::class, 'index'])->middleware(OptionalSanctumAuth::class);

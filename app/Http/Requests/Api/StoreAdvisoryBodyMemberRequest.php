@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api;
 
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreAdvisoryBodyMemberRequest extends FormRequest
@@ -17,11 +18,12 @@ class StoreAdvisoryBodyMemberRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         return [
+            'committee_term_id' => ['required', 'integer', 'exists:committee_terms,id'],
             'name' => ['required', 'string', 'max:255'],
             'mobile_number' => ['nullable', 'string', 'max:20'],
             'designation' => ['nullable', 'string', 'max:255'],

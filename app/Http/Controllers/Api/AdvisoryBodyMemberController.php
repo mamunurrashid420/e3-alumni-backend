@@ -7,7 +7,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StoreAdvisoryBodyMemberRequest;
 use App\Http\Requests\Api\UpdateAdvisoryBodyMemberRequest;
 use App\Http\Resources\Api\AdvisoryBodyMemberResource;
+use App\Http\Resources\Api\CommitteeTermResource;
 use App\Models\AdvisoryBodyMember;
+use App\Models\CommitteeTerm;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -18,13 +20,28 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class AdvisoryBodyMemberController extends Controller
 {
     /**
-     * Display a listing (public).
+     * The advisory body of one term (public). No term means the current one; a super admin may also open
+     * upcoming terms.
      */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $members = AdvisoryBodyMember::query()->orderBy('sort_order')->get();
+        $term = CommitteeTerm::forRoster(
+            $request->filled('term') ? $request->integer('term') : null,
+            (bool) $request->user()?->isSuperAdmin(),
+        );
+
+        if (! $term) {
+            return response()->json(['term' => null, 'data' => []]);
+        }
+
+        $members = AdvisoryBodyMember::query()
+            ->where('committee_term_id', $term->id)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
 
         return response()->json([
+            'term' => new CommitteeTermResource($term),
             'data' => AdvisoryBodyMemberResource::collection($members),
         ]);
     }
@@ -116,7 +133,11 @@ class AdvisoryBodyMemberController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $query = AdvisoryBodyMember::query()->orderBy('sort_order');
+        $query = AdvisoryBodyMember::query()
+            ->with('term')
+            ->when($request->filled('term'), fn ($q) => $q->where('committee_term_id', $request->integer('term')))
+            ->orderBy('committee_term_id')
+            ->orderBy('sort_order');
 
         return Excel::download(new AdvisoryBodyMembersExport($query), 'advisory-body-'.now()->format('Y-m-d').'.xlsx');
     }

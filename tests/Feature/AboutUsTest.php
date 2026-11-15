@@ -3,6 +3,7 @@
 use App\Enums\HonorBoardRole;
 use App\Models\AdvisoryBodyMember;
 use App\Models\BatchRepresentative;
+use App\Models\CommitteeTerm;
 use App\Models\ConveningCommitteeMember;
 use App\Models\HonorBoardEntry;
 use App\Models\MemberType;
@@ -110,7 +111,8 @@ it('validates convening committee store request', function () {
 // --- Advisory Body ---
 
 it('returns advisory body list publicly', function () {
-    AdvisoryBodyMember::factory()->count(2)->create();
+    $term = CommitteeTerm::factory()->create();
+    AdvisoryBodyMember::factory()->count(2)->create(['committee_term_id' => $term->id]);
 
     $response = $this->getJson('/api/about/advisory-body');
 
@@ -121,7 +123,7 @@ it('returns advisory body list publicly', function () {
 
 it('stores advisory body member as super admin', function () {
     $superAdmin = User::factory()->superAdmin()->create();
-    $data = ['name' => 'Jane Doe', 'designation' => 'Advisor', 'sort_order' => 1];
+    $data = ['committee_term_id' => CommitteeTerm::factory()->create()->id, 'name' => 'Jane Doe', 'designation' => 'Advisor', 'sort_order' => 1];
 
     $response = $this->actingAs($superAdmin, 'sanctum')
         ->postJson('/api/about/advisory-body', $data);

@@ -16,6 +16,7 @@ class AdvisoryBodyMembersExport extends AdminListExport
     {
         return [
             'ID' => fn (AdvisoryBodyMember $r): mixed => $r->id,
+            'Term' => fn (AdvisoryBodyMember $r): mixed => $r->term?->label,
             'Sort Order' => fn (AdvisoryBodyMember $r): mixed => $r->sort_order,
             'Name' => fn (AdvisoryBodyMember $r): mixed => $r->name,
             'Designation' => fn (AdvisoryBodyMember $r): mixed => $r->designation,
