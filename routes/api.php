@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AdvisoryBodyMemberController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BatchRepresentativeController;
+use App\Http\Controllers\Api\CommitteeTermController;
 use App\Http\Controllers\Api\ConveningCommitteeMemberController;
 use App\Http\Controllers\Api\DownloadController;
 use App\Http\Controllers\Api\EventController;
@@ -78,6 +79,9 @@ Route::get('/about/members', [PublicMemberController::class, 'index']);
 Route::get('/about/members/batch-years', [PublicMemberController::class, 'batchYears']);
 Route::get('/about/convening-committee', [ConveningCommitteeMemberController::class, 'index']);
 Route::get('/about/advisory-body', [AdvisoryBodyMemberController::class, 'index']);
+
+// Committee terms (public: started terms; with auth super_admin sees all)
+Route::get('/committee-terms', [CommitteeTermController::class, 'index'])->middleware(OptionalSanctumAuth::class);
 Route::get('/about/honor-board', [HonorBoardEntryController::class, 'index']);
 Route::get('/about/batch-representatives', [BatchRepresentativeController::class, 'index']);
 
@@ -182,6 +186,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/about/convening-committee/{conveningCommitteeMember}', [ConveningCommitteeMemberController::class, 'show']);
         Route::put('/about/convening-committee/{conveningCommitteeMember}', [ConveningCommitteeMemberController::class, 'update']);
         Route::delete('/about/convening-committee/{conveningCommitteeMember}', [ConveningCommitteeMemberController::class, 'destroy']);
+
+        Route::post('/committee-terms', [CommitteeTermController::class, 'store']);
+        Route::put('/committee-terms/{committeeTerm}', [CommitteeTermController::class, 'update']);
+        Route::delete('/committee-terms/{committeeTerm}', [CommitteeTermController::class, 'destroy']);
 
         Route::post('/about/advisory-body', [AdvisoryBodyMemberController::class, 'store']);
         Route::get('/about/advisory-body/{advisoryBodyMember}', [AdvisoryBodyMemberController::class, 'show']);
