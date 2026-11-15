@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\ChangePasswordRequest;
 use App\Http\Requests\Api\ForgotPasswordRequest;
 use App\Http\Requests\Api\ResetPasswordRequest;
 use App\Models\User;
@@ -81,6 +82,27 @@ class PasswordController extends Controller
 
         return response()->json([
             'message' => 'Your password has been reset. You can now log in.',
+        ]);
+    }
+
+    /**
+     * Change the signed-in user's password and sign out their other sessions.
+     */
+    public function change(ChangePasswordRequest $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if (! Hash::check($request->string('current_password')->toString(), $user->password)) {
+            throw ValidationException::withMessages([
+                'current_password' => 'The current password is incorrect.',
+            ]);
+        }
+
+        $user->update(['password' => Hash::make($request->string('password')->toString())]);
+        $user->tokens()->whereKeyNot($user->currentAccessToken()->getKey())->delete();
+
+        return response()->json([
+            'message' => 'Your password has been changed.',
         ]);
     }
 

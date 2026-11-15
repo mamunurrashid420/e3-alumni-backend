@@ -53,6 +53,7 @@ Route::get('/user', [UserController::class, 'showCurrentUser'])->middleware('aut
 
 Route::put('/user', [UserController::class, 'updateProfile'])->middleware('auth:sanctum');
 Route::match(['put', 'post'], '/user/profile', [UserController::class, 'updateMemberProfile'])->middleware('auth:sanctum');
+Route::put('/user/password', [PasswordController::class, 'change'])->middleware(['auth:sanctum', 'throttle:change-password']);
 
 // Authentication routes
 Route::post('/register', [AuthController::class, 'register']);

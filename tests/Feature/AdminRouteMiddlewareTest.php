@@ -21,6 +21,7 @@ const MEMBER_ROUTES = [
     'GET api/user',
     'PUT api/user',
     'PUT|POST api/user/profile',
+    'PUT api/user/password',
     'POST api/logout',
     'GET api/tokens',
     'POST api/tokens',
