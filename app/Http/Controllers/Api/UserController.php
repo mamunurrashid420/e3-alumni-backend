@@ -343,6 +343,10 @@ class UserController extends Controller
             $query->where('primary_member_type', $request->primary_member_type);
         }
 
+        if ($request->filled('batch_year')) {
+            $query->inBatchYear($request->integer('batch_year'));
+        }
+
         if ($request->boolean('blood_donors')) {
             $query->whereHas('memberProfile', function ($q) use ($request) {
                 $q->whereNotNull('blood_group')->where('blood_group', '!=', '');

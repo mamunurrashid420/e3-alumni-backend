@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\PublicMemberResource;
+use App\Models\MemberProfile;
 use App\Models\User;
 use App\UserRole;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -34,6 +36,10 @@ class PublicMemberController extends Controller
             $query->where('primary_member_type', $request->primary_member_type);
         }
 
+        if ($request->filled('batch_year')) {
+            $query->inBatchYear($request->integer('batch_year'));
+        }
+
         if ($request->boolean('has_secondary_type')) {
             $query->whereNotNull('secondary_member_type_id');
         }
@@ -46,5 +52,24 @@ class PublicMemberController extends Controller
         $members = $query->latest()->paginate($perPage);
 
         return PublicMemberResource::collection($members)->response();
+    }
+
+    /**
+     * The batch years that listed members belong to, newest first (for the batch filter).
+     */
+    public function batchYears(): JsonResponse
+    {
+        $years = MemberProfile::query()
+            ->whereHas('user', function (Builder $query) {
+                $query->where('role', UserRole::Member)->whereNotNull('member_id');
+            })
+            ->whereRaw('COALESCE(ssc_year, jsc_year) IS NOT NULL')
+            ->selectRaw('DISTINCT COALESCE(ssc_year, jsc_year) AS batch_year')
+            ->orderByDesc('batch_year')
+            ->pluck('batch_year')
+            ->map(fn (mixed $year): int => (int) $year)
+            ->all();
+
+        return response()->json(['data' => $years]);
     }
 }

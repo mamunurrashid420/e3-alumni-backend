@@ -8,6 +8,8 @@ use App\PrimaryMemberType;
 use App\UserRole;
 use Carbon\Carbon;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -83,6 +85,17 @@ class User extends Authenticatable
     public function memberProfile(): HasOne
     {
         return $this->hasOne(MemberProfile::class);
+    }
+
+    /**
+     * Limit to members of one batch: the SSC year, or the JSC year when there is no SSC year.
+     */
+    #[Scope]
+    protected function inBatchYear(Builder $query, int $year): void
+    {
+        $query->whereHas('memberProfile', function (Builder $profile) use ($year) {
+            $profile->whereRaw('COALESCE(ssc_year, jsc_year) = ?', [$year]);
+        });
     }
 
     /**

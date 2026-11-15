@@ -75,6 +75,7 @@ Route::post('/scholarship-applications', [ScholarshipApplicationController::clas
 
 // About Us content (public read)
 Route::get('/about/members', [PublicMemberController::class, 'index']);
+Route::get('/about/members/batch-years', [PublicMemberController::class, 'batchYears']);
 Route::get('/about/convening-committee', [ConveningCommitteeMemberController::class, 'index']);
 Route::get('/about/advisory-body', [AdvisoryBodyMemberController::class, 'index']);
 Route::get('/about/honor-board', [HonorBoardEntryController::class, 'index']);
