@@ -2,10 +2,12 @@
 
 namespace Database\Factories;
 
+use App\Models\AdvisoryBodyMember;
+use App\Models\CommitteeTerm;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\AdvisoryBodyMember>
+ * @extends Factory<AdvisoryBodyMember>
  */
 class AdvisoryBodyMemberFactory extends Factory
 {
@@ -17,6 +19,7 @@ class AdvisoryBodyMemberFactory extends Factory
     public function definition(): array
     {
         return [
+            'committee_term_id' => CommitteeTerm::factory(),
             'name' => fake()->name(),
             'mobile_number' => fake()->optional()->numerify('01########'),
             'designation' => fake()->optional()->jobTitle(),

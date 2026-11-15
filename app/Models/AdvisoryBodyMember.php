@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use Database\Factories\AdvisoryBodyMemberFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AdvisoryBodyMember extends Model
 {
-    /** @use HasFactory<\Database\Factories\AdvisoryBodyMemberFactory> */
+    /** @use HasFactory<AdvisoryBodyMemberFactory> */
     use HasFactory;
 
     /**
@@ -16,6 +18,7 @@ class AdvisoryBodyMember extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'committee_term_id',
         'name',
         'mobile_number',
         'designation',
@@ -23,4 +26,12 @@ class AdvisoryBodyMember extends Model
         'photo',
         'sort_order',
     ];
+
+    /**
+     * @return BelongsTo<CommitteeTerm, $this>
+     */
+    public function term(): BelongsTo
+    {
+        return $this->belongsTo(CommitteeTerm::class, 'committee_term_id');
+    }
 }

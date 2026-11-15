@@ -25,7 +25,7 @@ class MemberTypeSeeder extends Seeder
 
             // Treasurer Positions
             'Treasurer',
-            'Co-Treasurer',
+            'Associate Treasurer',
 
             // Organizing & Office Positions
             'Organising Secretary',
@@ -56,6 +56,9 @@ class MemberTypeSeeder extends Seeder
             'Associate Women Affairs Secretary',
             'Associate Health & Treatment Affairs Secretary',
             'Associate Career & Employment Affairs Secretary',
+
+            // General members of the executive committee
+            'Executive Member',
         ];
 
         foreach ($memberTypes as $name) {

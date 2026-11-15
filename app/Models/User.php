@@ -125,6 +125,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Get every executive committee entry linked to this account, in any term.
+     */
+    public function executiveCommitteeEntries(): HasMany
+    {
+        return $this->hasMany(ExecutiveCommitteeMember::class);
+    }
+
+    /**
      * Get the events the user has registered for.
      */
     public function eventRegistrations(): BelongsToMany

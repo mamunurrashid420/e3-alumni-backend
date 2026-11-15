@@ -3,14 +3,14 @@
 namespace App\Models;
 
 use App\Enums\SelfDeclarationStatus;
+use Database\Factories\SelfDeclarationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
 
 class SelfDeclaration extends Model
 {
-    /** @use HasFactory<\Database\Factories\SelfDeclarationFactory> */
+    /** @use HasFactory<SelfDeclarationFactory> */
     use HasFactory;
 
     /**
@@ -20,6 +20,7 @@ class SelfDeclaration extends Model
      */
     protected $fillable = [
         'user_id',
+        'committee_term_id',
         'name',
         'signature_file',
         'secondary_member_type_id',
@@ -53,7 +54,15 @@ class SelfDeclaration extends Model
     }
 
     /**
-     * Get the secondary member type requested.
+     * Get the committee term this declaration was filed in.
+     */
+    public function term(): BelongsTo
+    {
+        return $this->belongsTo(CommitteeTerm::class, 'committee_term_id');
+    }
+
+    /**
+     * Get the declared post.
      */
     public function secondaryMemberType(): BelongsTo
     {
@@ -104,6 +113,7 @@ class SelfDeclaration extends Model
         // Use API route for secure file serving
         // Generate full URL with the API base URL
         $baseUrl = config('app.url');
+
         return "{$baseUrl}/api/self-declarations/{$this->id}/signature";
     }
 }
