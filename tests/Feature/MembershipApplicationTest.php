@@ -577,3 +577,36 @@ it('copies application comments to the member profile on approval', function () 
 
     expect(MemberProfile::first()->comments)->toBe('Lives abroad, call after 8pm.');
 });
+
+it('accepts batch years up to 2040 on the membership form', function () {
+    Storage::fake('public');
+
+    $this->post('/api/membership-applications', validApplicationPayload(['ssc_year' => 2040, 'jsc_year' => 1969]), ['Accept' => 'application/json'])
+        ->assertSuccessful();
+});
+
+it('rejects batch years outside 1969 to 2040 on the membership form', function (string $field, int $year) {
+    Storage::fake('public');
+
+    $this->post('/api/membership-applications', validApplicationPayload([$field => $year]), ['Accept' => 'application/json'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors([$field]);
+})->with([
+    'ssc too early' => ['ssc_year', 1968],
+    'ssc too late' => ['ssc_year', 2041],
+    'jsc too late' => ['jsc_year', 2041],
+]);
+
+it('lets an admin keep a wide year range when editing an application', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $application = MembershipApplication::factory()->create();
+
+    $this->actingAs($admin, 'sanctum')
+        ->putJson("/api/membership-applications/{$application->id}", ['ssc_year' => 2050])
+        ->assertSuccessful();
+
+    $this->actingAs($admin, 'sanctum')
+        ->putJson("/api/membership-applications/{$application->id}", ['ssc_year' => 1899])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['ssc_year']);
+});

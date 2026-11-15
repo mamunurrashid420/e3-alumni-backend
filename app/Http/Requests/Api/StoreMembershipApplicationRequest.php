@@ -3,11 +3,19 @@
 namespace App\Http\Requests\Api;
 
 use App\Enums\TShirtSize;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StoreMembershipApplicationRequest extends FormRequest
 {
+    /**
+     * SSC/JSC batch years offered on the public membership form (kept in step with the frontend's year lists).
+     */
+    public const EARLIEST_BATCH_YEAR = 1969;
+
+    public const LATEST_BATCH_YEAR = 2040;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -19,7 +27,7 @@ class StoreMembershipApplicationRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function prepareForValidation()
     {
@@ -51,8 +59,8 @@ class StoreMembershipApplicationRequest extends FormRequest
             'father_name' => ['required', 'string', 'max:255'],
             'mother_name' => ['nullable', 'string', 'max:255'],
             'gender' => ['required', 'string', 'in:MALE,FEMALE,OTHER'],
-            'jsc_year' => ['nullable', 'integer', 'min:1900', 'max:'.date('Y')],
-            'ssc_year' => ['nullable', 'integer', 'min:1900', 'max:'.date('Y')],
+            'jsc_year' => ['nullable', 'integer', 'min:'.self::EARLIEST_BATCH_YEAR, 'max:'.self::LATEST_BATCH_YEAR],
+            'ssc_year' => ['nullable', 'integer', 'min:'.self::EARLIEST_BATCH_YEAR, 'max:'.self::LATEST_BATCH_YEAR],
             'studentship_proof_type' => ['nullable', 'string', 'in:JSC,EIGHT,SSC,METRIC_CERTIFICATE,MARK_SHEET,OTHERS'],
             'studentship_proof_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             'highest_educational_degree' => ['nullable', 'string', 'max:255'],

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api;
 
 use App\Enums\TShirtSize;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -22,7 +23,7 @@ class UpdateMemberProfileRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
@@ -31,8 +32,8 @@ class UpdateMemberProfileRequest extends FormRequest
             'father_name' => ['nullable', 'string', 'max:255'],
             'mother_name' => ['nullable', 'string', 'max:255'],
             'gender' => ['nullable', 'string', Rule::in(['MALE', 'FEMALE', 'OTHER'])],
-            'jsc_year' => ['nullable', 'integer', 'min:1950', 'max:2100'],
-            'ssc_year' => ['nullable', 'integer', 'min:1950', 'max:2100'],
+            'jsc_year' => ['nullable', 'integer', 'min:1900', 'max:2100'],
+            'ssc_year' => ['nullable', 'integer', 'min:1900', 'max:2100'],
             'highest_educational_degree' => ['nullable', 'string', 'max:255'],
             'present_address' => ['nullable', 'string', 'max:1000'],
             'permanent_address' => ['nullable', 'string', 'max:1000'],

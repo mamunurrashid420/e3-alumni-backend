@@ -373,3 +373,18 @@ it('rejects an unknown t-shirt size on the member profile', function () {
         ->assertUnprocessable()
         ->assertJsonValidationErrors('t_shirt_size');
 });
+
+it('lets an admin keep a wide year range when editing a member profile', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $user = User::factory()->member()->create();
+    MemberProfile::create(['user_id' => $user->id]);
+
+    $this->actingAs($admin, 'sanctum')
+        ->putJson("/api/members/{$user->id}/profile", ['ssc_year' => 1955])
+        ->assertSuccessful();
+
+    $this->actingAs($admin, 'sanctum')
+        ->putJson("/api/members/{$user->id}/profile", ['ssc_year' => 1899])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['ssc_year']);
+});
