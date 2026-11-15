@@ -58,7 +58,7 @@ One live code per user; a new request replaces the old row. Code stored hashed (
 | What | Limit | When exceeded |
 |---|---|---|
 | SMS per account | 1 per 2 minutes, 3 per hour, 5 per 24 hours | Silently not sent; same generic 200 |
-| `forgot-password` per IP | 5 per hour | 429 |
+| `forgot-password` per IP | 20 per hour (raised from 5 on 2026-11-15: Bangladeshi mobile carriers share IPs; SMS cost is capped per account) | 429 |
 | `reset-password` per IP | 10 per hour | 429 |
 | Wrong codes per issued code | 5 | Code deleted |
 | `user/password` per user | 5 per hour | 429 |

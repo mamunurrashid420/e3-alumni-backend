@@ -122,12 +122,12 @@ it('sends at most 3 codes per hour and 5 per day per account', function () {
     Notification::assertSentToTimes($user, PasswordResetCodeSms::class, 5);
 });
 
-it('limits forgot-password to 5 requests per hour per ip', function () {
-    foreach (range(1, 5) as $i) {
-        $this->postJson('/api/forgot-password', ['email_or_phone' => "0199000000{$i}"])->assertOk();
+it('limits forgot-password to 20 requests per hour per ip', function () {
+    foreach (range(1, 20) as $i) {
+        $this->postJson('/api/forgot-password', ['email_or_phone' => sprintf('019900000%02d', $i)])->assertOk();
     }
 
-    $this->postJson('/api/forgot-password', ['email_or_phone' => '01990000006'])->assertStatus(429);
+    $this->postJson('/api/forgot-password', ['email_or_phone' => '01990000021'])->assertStatus(429);
 });
 
 /**

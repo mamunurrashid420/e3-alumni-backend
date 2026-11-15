@@ -20,7 +20,7 @@
 - Forgot response always 200 `{ "message": "If an account matches, a code has been sent to its registered phone." }`.
 - Reset failure always 422 with error key `code`: `The code is invalid or has expired.`
 - Password rule for new passwords: `required|string|min:8|confirmed`.
-- Limits: SMS per account 1 per 120 s, 3 per hour, 5 per 24 h (silently skipped); `forgot-password` 5/hour per IP (429); `reset-password` 10/hour per IP (429); 5 wrong codes deletes the code; `user/password` 5/hour per user (429).
+- Limits: SMS per account 1 per 120 s, 3 per hour, 5 per 24 h (silently skipped); `forgot-password` 20/hour per IP (429; raised from 5 after review); `reset-password` 10/hour per IP (429); 5 wrong codes deletes the code; `user/password` 5/hour per user (429).
 - The SMS is sent synchronously (no `ShouldQueue`): production has no queue worker.
 
 ## Review Focus
