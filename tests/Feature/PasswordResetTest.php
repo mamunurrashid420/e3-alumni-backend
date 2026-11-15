@@ -284,3 +284,17 @@ it('limits reset-password to 10 requests per hour per ip', function () {
 
     $this->postJson('/api/reset-password', $payload)->assertStatus(429);
 });
+
+it('refuses even the right code once 5 wrong attempts are recorded', function () {
+    $user = member();
+    $oldHash = $user->password;
+    $code = requestResetCode($user);
+    $user->passwordResetCode()->update(['attempts' => 5]);
+
+    $this->postJson('/api/reset-password', resetPayload($user, $code))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.code.0', 'The code is invalid or has expired.');
+
+    expect($user->fresh()->password)->toBe($oldHash)
+        ->and($user->fresh()->passwordResetCode)->toBeNull();
+});

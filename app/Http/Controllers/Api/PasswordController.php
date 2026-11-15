@@ -9,6 +9,7 @@ use App\Http\Requests\Api\ResetPasswordRequest;
 use App\Models\User;
 use App\Notifications\PasswordResetCodeSms;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
@@ -60,25 +61,48 @@ class PasswordController extends Controller
     public function reset(ResetPasswordRequest $request): JsonResponse
     {
         $user = User::findByEmailOrPhone($request->string('email_or_phone')->toString());
-        $resetCode = $user?->passwordResetCode;
 
-        if (! $resetCode || $resetCode->expires_at->isPast()) {
+        if (! $user) {
             $this->failInvalidCode();
         }
 
-        if (! Hash::check($request->string('code')->toString(), $resetCode->code_hash)) {
-            $resetCode->increment('attempts');
+        $code = $request->string('code')->toString();
+        $password = $request->string('password')->toString();
+
+        // The row lock makes concurrent guesses take turns, so the attempt count can't be raced past the limit.
+        $reset = DB::transaction(function () use ($user, $code, $password): bool {
+            $resetCode = $user->passwordResetCode()->lockForUpdate()->first();
+
+            if (! $resetCode || $resetCode->expires_at->isPast()) {
+                return false;
+            }
 
             if ($resetCode->attempts >= self::MAX_CODE_ATTEMPTS) {
                 $resetCode->delete();
+
+                return false;
             }
 
+            if (! Hash::check($code, $resetCode->code_hash)) {
+                $resetCode->increment('attempts');
+
+                if ($resetCode->attempts >= self::MAX_CODE_ATTEMPTS) {
+                    $resetCode->delete();
+                }
+
+                return false;
+            }
+
+            $user->update(['password' => Hash::make($password)]);
+            $resetCode->delete();
+            $user->tokens()->delete();
+
+            return true;
+        });
+
+        if (! $reset) {
             $this->failInvalidCode();
         }
-
-        $user->update(['password' => Hash::make($request->string('password')->toString())]);
-        $resetCode->delete();
-        $user->tokens()->delete();
 
         return response()->json([
             'message' => 'Your password has been reset. You can now log in.',
