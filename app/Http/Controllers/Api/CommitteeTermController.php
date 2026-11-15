@@ -6,12 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StoreCommitteeTermRequest;
 use App\Http\Requests\Api\UpdateCommitteeTermRequest;
 use App\Http\Resources\Api\CommitteeTermResource;
+use App\Models\AdvisoryBodyMember;
 use App\Models\CommitteeTerm;
 use App\Models\ExecutiveCommitteeMember;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class CommitteeTermController extends Controller
 {
@@ -37,7 +39,20 @@ class CommitteeTermController extends Controller
             abort(403, 'Forbidden.');
         }
 
-        $term = CommitteeTerm::create($request->safe()->only(['label', 'starts_on', 'ends_on']));
+        $term = DB::transaction(function () use ($request) {
+            $term = CommitteeTerm::create($request->safe()->only(['label', 'starts_on', 'ends_on']));
+
+            if ($request->filled('copy_from_term_id')) {
+                $this->copyCommittees(
+                    CommitteeTerm::findOrFail($request->integer('copy_from_term_id')),
+                    $term,
+                    $request->boolean('copy_executive'),
+                    $request->boolean('copy_advisory'),
+                );
+            }
+
+            return $term;
+        });
 
         return (new CommitteeTermResource($term))->response()->setStatusCode(201);
     }
@@ -109,5 +124,54 @@ class CommitteeTermController extends Controller
         }
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * Copy a term's committees into a new term. Only executive entries still serving at the end of the source
+     * term are copied (so a replaced person and their replacement aren't both carried over), with the new
+     * term's dates. Every photo and signature file is duplicated so the two terms never share a file.
+     */
+    private function copyCommittees(CommitteeTerm $from, CommitteeTerm $to, bool $executive, bool $advisory): void
+    {
+        if ($executive) {
+            $from->executiveMembers()
+                ->whereDate('served_to', '>=', $from->ends_on->toDateString())
+                ->get()
+                ->each(function (ExecutiveCommitteeMember $entry) use ($to) {
+                    $copy = $entry->replicate(['committee_term_id', 'served_from', 'served_to', 'photo', 'signature']);
+                    $copy->committee_term_id = $to->id;
+                    $copy->served_from = $to->starts_on;
+                    $copy->served_to = $to->ends_on;
+                    $copy->photo = $this->duplicateFile($entry->photo, 'photo');
+                    $copy->signature = $this->duplicateFile($entry->signature, 'signature');
+                    $copy->save();
+                });
+        }
+
+        if ($advisory) {
+            $from->advisoryMembers()->get()->each(function (AdvisoryBodyMember $member) use ($to) {
+                $copy = $member->replicate(['committee_term_id', 'photo']);
+                $copy->committee_term_id = $to->id;
+                $copy->photo = $this->duplicateFile($member->photo, 'photo');
+                $copy->save();
+            });
+        }
+    }
+
+    /**
+     * Copy a stored file under a new random name in the same folder. A missing file copies as null.
+     */
+    private function duplicateFile(?string $path, string $prefix): ?string
+    {
+        $disk = Storage::disk('public');
+        if ($path === null || ! $disk->exists($path)) {
+            return null;
+        }
+
+        $extension = pathinfo($path, PATHINFO_EXTENSION);
+        $newPath = dirname($path).'/'.$prefix.'_'.Str::random(20).($extension !== '' ? '.'.$extension : '');
+        $disk->copy($path, $newPath);
+
+        return $newPath;
     }
 }
