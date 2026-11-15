@@ -11,6 +11,11 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 class MessageHtmlSanitizer
 {
     /**
+     * Longest message (in characters) that is accepted as input and stored after cleaning.
+     */
+    public const MAX_LENGTH = 20000;
+
+    /**
      * Elements whose tag is removed but whose text is kept (common in text pasted from Word or Google Docs).
      *
      * @var list<string>

@@ -14,6 +14,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class SiteSettingController extends Controller
@@ -40,6 +41,24 @@ class SiteSettingController extends Controller
         }
 
         $validated = Arr::dot($request->validated());
+
+        // Clean the messages first (before any file is stored) and enforce the length on what is stored:
+        // cleaning re-encodes some characters as entities, so it can grow past the input limit.
+        $cleanHtml = [];
+        foreach (SiteSettings::definitions() as $key => $definition) {
+            if ($definition['kind'] !== 'html' || ! array_key_exists($key, $validated)) {
+                continue;
+            }
+
+            $cleanHtml[$key] = MessageHtmlSanitizer::clean($validated[$key]);
+
+            if ($cleanHtml[$key] !== null && mb_strlen($cleanHtml[$key]) > MessageHtmlSanitizer::MAX_LENGTH) {
+                throw ValidationException::withMessages([
+                    $key => 'This message is too long once its formatting is cleaned up. Please shorten it.',
+                ]);
+            }
+        }
+
         $values = [];
         $storedFiles = [];
         $replacedFiles = [];
@@ -70,9 +89,7 @@ class SiteSettingController extends Controller
                 continue;
             }
 
-            $values[$key] = $definition['kind'] === 'html'
-                ? MessageHtmlSanitizer::clean($validated[$key])
-                : $validated[$key];
+            $values[$key] = $definition['kind'] === 'html' ? $cleanHtml[$key] : $validated[$key];
         }
 
         try {

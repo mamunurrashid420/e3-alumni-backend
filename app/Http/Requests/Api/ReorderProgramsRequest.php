@@ -25,7 +25,7 @@ class ReorderProgramsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'ids' => ['required', 'array'],
+            'ids' => ['required', 'list'],
             'ids.*' => ['integer', 'distinct', 'exists:programs,id'],
         ];
     }

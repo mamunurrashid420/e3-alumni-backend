@@ -26,7 +26,7 @@ class SiteSettings
     public static function definitions(): array
     {
         $text = ['nullable', 'string', 'max:120'];
-        $html = ['nullable', 'string', 'max:20000'];
+        $html = ['nullable', 'string', 'max:'.MessageHtmlSanitizer::MAX_LENGTH];
         $image = ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'];
         $url = ['nullable', 'url:http,https', 'max:255'];
 

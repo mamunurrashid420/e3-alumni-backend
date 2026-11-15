@@ -245,3 +245,16 @@ it('lists changes for a prefix newest first', function () {
         ->assertJsonPath('data.1.key', 'payment.bkash_number')
         ->assertJsonStructure(['data' => [['id', 'key', 'old_value', 'new_value', 'changed_by', 'created_at']], 'meta', 'links']);
 });
+
+it('rejects a message that is longer than 20000 characters after cleaning', function () {
+    $admin = User::factory()->superAdmin()->create();
+    // 20,000 characters as sent; the sanitizer re-encodes each quote as an entity, so the cleaned HTML is longer.
+    $html = '<p>'.str_repeat('"', 20000 - 7).'</p>';
+
+    $this->actingAs($admin, 'sanctum')
+        ->putJson('/api/site-settings', ['leadership' => ['president' => ['message_html' => $html]]])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['leadership.president.message_html']);
+
+    expect(app(SiteSettings::class)->get('leadership.president.message_html'))->toStartWith('<p>It is my great honor');
+});

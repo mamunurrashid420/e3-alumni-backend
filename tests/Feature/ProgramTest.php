@@ -149,3 +149,14 @@ it('forbids members from writing programs', function () {
     $this->deleteJson("/api/programs/{$program->id}")->assertForbidden();
     $this->postJson('/api/programs/reorder', ['ids' => [$program->id]])->assertForbidden();
 });
+
+it('rejects a reorder whose ids are not a plain list', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $ids = Program::query()->orderBy('sort_order')->pluck('id')->all();
+    $keyed = array_combine(array_map(fn (int $i): string => 'k'.$i, array_keys($ids)), $ids);
+
+    $this->actingAs($admin, 'sanctum')
+        ->postJson('/api/programs/reorder', ['ids' => $keyed])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['ids']);
+});
