@@ -24,11 +24,13 @@ it('returns defaults when nothing is stored', function () {
         ->assertJsonPath('data.payment.bkash_number', '01686787972')
         ->assertJsonPath('data.payment.bank_account_number', '0304602002059')
         ->assertJsonPath('data.leadership.president.name', 'Major (Rtd.) Md. Rustom Ali')
-        ->assertJsonPath('data.leadership.secretary_general.message_html', null)
+        ->assertJsonPath('data.leadership.secretary_general.name', 'Md. Mostafijur Rahman Nanna')
+        ->assertJsonPath('data.leadership.secretary_general.closing', 'Warm regards,')
         ->assertJsonPath('data.leadership.president.photo_url', null)
         ->assertJsonPath('data.social.facebook_url', null);
 
     expect($response->json('data.leadership.president.message_html'))->toStartWith('<p>It is my great honor');
+    expect($response->json('data.leadership.secretary_general.message_html'))->toStartWith('<p>The Alumni Association serves as a strong');
     expect($response->json('data'))->not->toHaveKey('batch_years');
 });
 

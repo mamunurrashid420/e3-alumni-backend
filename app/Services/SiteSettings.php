@@ -35,10 +35,10 @@ class SiteSettings
             'leadership.president.closing' => ['kind' => 'text', 'default' => 'With best wishes,', 'rules' => $text],
             'leadership.president.message_html' => ['kind' => 'html', 'default' => self::presidentMessageDefault(), 'rules' => $html],
             'leadership.president.photo' => ['kind' => 'image', 'default' => null, 'rules' => $image],
-            'leadership.secretary_general.name' => ['kind' => 'text', 'default' => null, 'rules' => $text],
+            'leadership.secretary_general.name' => ['kind' => 'text', 'default' => 'Md. Mostafijur Rahman Nanna', 'rules' => $text],
             'leadership.secretary_general.title' => ['kind' => 'text', 'default' => 'Secretary General', 'rules' => $text],
-            'leadership.secretary_general.closing' => ['kind' => 'text', 'default' => 'With best wishes,', 'rules' => $text],
-            'leadership.secretary_general.message_html' => ['kind' => 'html', 'default' => null, 'rules' => $html],
+            'leadership.secretary_general.closing' => ['kind' => 'text', 'default' => 'Warm regards,', 'rules' => $text],
+            'leadership.secretary_general.message_html' => ['kind' => 'html', 'default' => self::secretaryGeneralMessageDefault(), 'rules' => $html],
             'leadership.secretary_general.photo' => ['kind' => 'image', 'default' => null, 'rules' => $image],
             'notice_ticker.speed' => ['kind' => 'integer', 'default' => 80, 'rules' => ['integer', 'min:20', 'max:200']],
             'payment.bkash_number' => ['kind' => 'text', 'default' => '01686787972', 'rules' => ['nullable', 'string', 'max:20']],
@@ -160,6 +160,22 @@ class SiteSettings
             'I sincerely thank our respected teachers, advisors, alumni members, and the executive committee for their dedication, commitment, and tireless efforts. Your support and active participation are the foundation of our success and progress.',
             'As we look to the future, our vision is to build a vibrant, inclusive, and forward-looking alumni community that adds value to both its members and the institution. I encourage all alumni to stay connected, share their experiences, and contribute their ideas as we move ahead together.',
             'Let us continue to uphold the values, traditions, and excellence of our institution and work collectively towards a stronger and brighter future.',
+        ];
+
+        return implode('', array_map(fn (string $paragraph): string => '<p>'.$paragraph.'</p>', $paragraphs));
+    }
+
+    /**
+     * Today's Secretary General message (from the old /about/secretary page), used until an admin edits it.
+     */
+    private static function secretaryGeneralMessageDefault(): string
+    {
+        $paragraphs = [
+            'The Alumni Association serves as a strong and enduring bond among the ex-students of our beloved school. It provides a common platform where former students can reconnect with their roots while contributing meaningfully to the growth and development of both the school and its future generations.',
+            'Our mission is to strengthen communication and collaboration among alumni, support current students in their academic and career development, and actively participate in the overall progress of the institution. To achieve these goals, the Alumni Association regularly organizes educational, professional, and social initiatives.',
+            'I would like to express my sincere gratitude to our respected teachers, advisors, and all members of the Alumni Association for their guidance, dedication, and continued support. Your active involvement is the true strength and inspiration behind our organization.',
+            'Looking ahead, we aspire to build a more dynamic, inclusive, and impactful Alumni Association. Your valuable suggestions, cooperation, and participation will play a vital role in shaping our future endeavors.',
+            'Let us move forward together to uphold the values, heritage, and reputation of our school.',
         ];
 
         return implode('', array_map(fn (string $paragraph): string => '<p>'.$paragraph.'</p>', $paragraphs));
