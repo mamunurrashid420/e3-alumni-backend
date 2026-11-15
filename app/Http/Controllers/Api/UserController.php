@@ -91,7 +91,7 @@ class UserController extends Controller
     {
         $user = $request->user();
         $user->load([
-            'secondaryMemberType',
+            'secondaryMemberType', 'currentCommitteeEntries',
             'memberProfile',
             'selfDeclarations' => fn ($q) => $q->latest()->limit(1),
         ]);
@@ -115,7 +115,7 @@ class UserController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $query = User::query()->where('role', UserRole::Member)->with(['secondaryMemberType', 'memberProfile']);
+        $query = User::query()->where('role', UserRole::Member)->with(['secondaryMemberType', 'currentCommitteeEntries', 'memberProfile']);
         $this->applyListFilters($query, $request);
 
         $perPage = min(10000, max(1, $request->integer('per_page', 15)));
@@ -138,7 +138,7 @@ class UserController extends Controller
             abort(404, 'Member not found.');
         }
 
-        $user->load(['secondaryMemberType', 'memberProfile']);
+        $user->load(['secondaryMemberType', 'currentCommitteeEntries', 'memberProfile']);
 
         return (new UserResource($user))->response();
     }
@@ -162,7 +162,7 @@ class UserController extends Controller
         }
 
         $user->memberProfile->update($request->validated());
-        $user->load(['secondaryMemberType', 'memberProfile']);
+        $user->load(['secondaryMemberType', 'currentCommitteeEntries', 'memberProfile']);
 
         return (new UserResource($user))->response();
     }
@@ -185,7 +185,7 @@ class UserController extends Controller
         $user->update($validated);
         $phoneChanged = $phoneBefore !== $user->phone;
 
-        $user->load('secondaryMemberType');
+        $user->load(['secondaryMemberType', 'currentCommitteeEntries']);
         $data = (new UserResource($user))->resolve($request);
         $data['phone_changed'] = $phoneChanged;
 
@@ -246,7 +246,7 @@ class UserController extends Controller
             'membership_expires_at' => $newExpiresAt,
             'membership_renewed_at' => now(),
         ]);
-        $user->load(['secondaryMemberType', 'memberProfile']);
+        $user->load(['secondaryMemberType', 'currentCommitteeEntries', 'memberProfile']);
 
         return (new UserResource($user))->response();
     }
@@ -265,7 +265,7 @@ class UserController extends Controller
 
         $user->update(['disabled_at' => now()]);
         $user->tokens()->delete();
-        $user->load(['secondaryMemberType', 'memberProfile']);
+        $user->load(['secondaryMemberType', 'currentCommitteeEntries', 'memberProfile']);
 
         return (new UserResource($user))->response();
     }
@@ -283,7 +283,7 @@ class UserController extends Controller
         }
 
         $user->update(['disabled_at' => null]);
-        $user->load(['secondaryMemberType', 'memberProfile']);
+        $user->load(['secondaryMemberType', 'currentCommitteeEntries', 'memberProfile']);
 
         return (new UserResource($user))->response();
     }
@@ -317,7 +317,7 @@ class UserController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $query = User::query()->where('role', UserRole::Member)->with(['secondaryMemberType', 'memberProfile'])->latest();
+        $query = User::query()->where('role', UserRole::Member)->with(['secondaryMemberType', 'currentCommitteeEntries', 'memberProfile'])->latest();
         $this->applyListFilters($query, $request);
 
         return Excel::download(new MembersExport($query), ($request->boolean('blood_donors') ? 'blood-donors' : 'members').'-'.now()->format('Y-m-d').'.xlsx');

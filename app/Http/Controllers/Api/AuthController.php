@@ -61,7 +61,7 @@ class AuthController extends Controller
         }
 
         $user->load([
-            'secondaryMemberType',
+            'secondaryMemberType', 'currentCommitteeEntries',
             'memberProfile',
             'selfDeclarations' => fn ($q) => $q->latest()->limit(1),
         ]);

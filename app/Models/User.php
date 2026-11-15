@@ -133,6 +133,39 @@ class User extends Authenticatable
     }
 
     /**
+     * Get this account's entries in the current term that are serving today, in committee order.
+     */
+    public function currentCommitteeEntries(): HasMany
+    {
+        $termId = CommitteeTerm::current()?->id;
+
+        return $this->hasMany(ExecutiveCommitteeMember::class)
+            ->when($termId === null, fn ($q) => $q->whereRaw('1 = 0'))
+            ->when($termId !== null, fn ($q) => $q->where('committee_term_id', $termId))
+            ->servingOn(today()->toDateString())
+            ->ordered()
+            ->with('memberType');
+    }
+
+    /**
+     * Before an account is deleted, copy its name and profile details into its committee entries' empty
+     * typed fields, so the entries (and certificates signed by this person) keep a name.
+     */
+    protected static function booted(): void
+    {
+        static::deleting(function (User $user): void {
+            $profile = $user->memberProfile;
+
+            $user->executiveCommitteeEntries()->get()->each(function (ExecutiveCommitteeMember $entry) use ($user, $profile): void {
+                $entry->name ??= $user->name;
+                $entry->profession ??= $profile?->profession;
+                $entry->institute ??= $profile?->institute_name;
+                $entry->save();
+            });
+        });
+    }
+
+    /**
      * Get the events the user has registered for.
      */
     public function eventRegistrations(): BelongsToMany

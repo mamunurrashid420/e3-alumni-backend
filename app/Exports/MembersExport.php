@@ -22,7 +22,7 @@ class MembersExport extends AdminListExport
             'Email' => fn (User $r): mixed => $r->email,
             'Phone' => fn (User $r): mixed => $r->phone,
             'Membership Type' => fn (User $r): mixed => $r->primary_member_type,
-            'Secondary Type' => fn (User $r): mixed => $r->secondaryMemberType?->name,
+            'Current Post' => fn (User $r): mixed => $r->currentCommitteeEntries->map(fn ($entry) => $entry->memberType?->name)->filter()->implode(', '),
             'Account' => fn (User $r): mixed => $r->disabled_at ? 'Disabled' : 'Active',
             'Membership Expires' => fn (User $r): mixed => $r->membership_expires_at,
             'Joined' => fn (User $r): mixed => $r->created_at,

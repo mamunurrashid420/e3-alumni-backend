@@ -29,13 +29,18 @@ class UserResource extends JsonResource
                 ];
             }),
             'secondary_member_type_id' => $this->secondary_member_type_id,
+            'current_posts' => $this->whenLoaded('currentCommitteeEntries', fn () => $this->currentCommitteeEntries
+                ->map(fn ($entry) => $entry->memberType?->name)
+                ->filter()
+                ->values()
+                ->all()),
             'latest_self_declaration' => $this->whenLoaded('selfDeclarations', function () use ($request) {
                 $latest = $this->selfDeclarations->first();
                 if (! $latest) {
                     return null;
                 }
 
-                return (new \App\Http\Resources\Api\SelfDeclarationResource($latest))->toArray($request);
+                return (new SelfDeclarationResource($latest))->toArray($request);
             }),
             'member_id' => $this->member_id,
             'membership_expires_at' => $this->primary_member_type
