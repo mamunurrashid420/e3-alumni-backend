@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\Storage;
  */
 class SiteSettings
 {
-    private const CACHE_KEY = 'site_settings';
+    /** Holds the stored rows only (the old `site_settings` key held merged values and is ignored). */
+    private const CACHE_KEY = 'site_settings.stored';
 
     /**
      * Every setting key with its kind, default and validation rules.
@@ -61,16 +62,19 @@ class SiteSettings
      */
     public function all(): array
     {
-        return Cache::rememberForever(self::CACHE_KEY, function (): array {
-            $stored = SiteSetting::query()->pluck('value', 'key')->all();
-            $values = [];
+        // Only the stored rows are cached; defaults are merged on every read, so a deploy that adds,
+        // removes or changes a key in definitions() takes effect without clearing the cache.
+        $stored = Cache::rememberForever(
+            self::CACHE_KEY,
+            fn (): array => SiteSetting::query()->pluck('value', 'key')->all(),
+        );
+        $values = [];
 
-            foreach (self::definitions() as $key => $definition) {
-                $values[$key] = array_key_exists($key, $stored) ? $stored[$key] : $definition['default'];
-            }
+        foreach (self::definitions() as $key => $definition) {
+            $values[$key] = array_key_exists($key, $stored) ? $stored[$key] : $definition['default'];
+        }
 
-            return $values;
-        });
+        return $values;
     }
 
     public function get(string $key): mixed

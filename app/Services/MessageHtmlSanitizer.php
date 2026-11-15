@@ -32,7 +32,9 @@ class MessageHtmlSanitizer
             ->allowLinkSchemes(['http', 'https', 'mailto'])
             ->forceAttribute('a', 'rel', 'noopener noreferrer')
             ->forceAttribute('a', 'target', '_blank')
-            ->withMaxInputLength(20000);
+            // No byte cap here: Symfony counts bytes and silently truncates (Bangla is 3 bytes per
+            // character). Length is enforced in characters by the request's max:20000 rule instead.
+            ->withMaxInputLength(-1);
 
         foreach (['p', 'br', 'strong', 'b', 'em', 'i', 'u', 'h2', 'h3', 'ul', 'ol', 'li', 'blockquote'] as $element) {
             $config = $config->allowElement($element);

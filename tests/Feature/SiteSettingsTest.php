@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
@@ -149,6 +150,34 @@ it('keeps allowed formatting in messages', function () {
         ->putJson('/api/site-settings', ['leadership' => ['president' => ['message_html' => $html]]])
         ->assertOk()
         ->assertJsonPath('data.leadership.president.message_html', $html);
+});
+
+it('keeps a long bangla message whole', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $html = '<p>'.str_repeat('অ', 7000).'</p>';
+
+    $this->actingAs($admin, 'sanctum')
+        ->putJson('/api/site-settings', ['leadership' => ['president' => ['message_html' => $html]]])
+        ->assertOk();
+
+    expect(app(SiteSettings::class)->get('leadership.president.message_html'))->toBe($html);
+});
+
+it('serves new setting keys even when an older settings cache exists', function () {
+    $admin = User::factory()->superAdmin()->create();
+    // A cache written before `social.youtube_url` existed (e.g. by the previous deploy).
+    Cache::forever('site_settings', collect(SiteSettings::definitions())
+        ->except('social.youtube_url')
+        ->map(fn (array $definition): mixed => $definition['default'])
+        ->all());
+
+    $this->getJson('/api/site-settings')->assertOk()->assertJsonPath('data.social.youtube_url', null);
+    expect($this->getJson('/api/site-settings')->json('data.social'))->toHaveKey('youtube_url');
+
+    $this->actingAs($admin, 'sanctum')
+        ->putJson('/api/site-settings', ['social' => ['youtube_url' => 'https://youtube.com/x']])
+        ->assertOk()
+        ->assertJsonPath('data.social.youtube_url', 'https://youtube.com/x');
 });
 
 it('stores an empty message as null', function () {
