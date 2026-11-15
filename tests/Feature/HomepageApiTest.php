@@ -5,6 +5,7 @@ use App\Models\GalleryPhoto;
 use App\Models\Job;
 use App\Models\News;
 use App\Models\Notice;
+use App\Models\Program;
 use App\Models\User;
 use App\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -62,4 +63,17 @@ it('returns only active notices and published news on homepage when unauthentica
     $response->assertSuccessful()
         ->assertJsonCount(1, 'notices.data')
         ->assertJsonCount(1, 'news.data');
+});
+
+it('includes visible programs on the homepage', function () {
+    Program::query()->where('title', 'Special Care')->update(['is_visible' => false]);
+    $admin = User::factory()->superAdmin()->create();
+
+    $this->getJson('/api/homepage')
+        ->assertSuccessful()
+        ->assertJsonCount(4, 'programs.data')
+        ->assertJsonPath('programs.data.0.title', 'Academic Coaching')
+        ->assertJsonStructure(['programs' => ['data' => [['id', 'title', 'description', 'icon', 'photo_url', 'is_visible', 'sort_order']]]]);
+
+    $this->actingAs($admin, 'sanctum')->getJson('/api/homepage')->assertJsonCount(4, 'programs.data');
 });

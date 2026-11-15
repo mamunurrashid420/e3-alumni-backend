@@ -8,14 +8,17 @@ use App\Http\Resources\Api\GalleryPhotoResource;
 use App\Http\Resources\Api\JobResource;
 use App\Http\Resources\Api\NewsResource;
 use App\Http\Resources\Api\NoticeResource;
+use App\Http\Resources\Api\ProgramResource;
 use App\Models\Event;
 use App\Models\EventPhoto;
 use App\Models\GalleryPhoto;
 use App\Models\Job;
 use App\Models\News;
 use App\Models\Notice;
+use App\Models\Program;
 use App\Models\User;
 use App\UserRole;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -32,6 +35,7 @@ class HomepageController extends Controller
         $jobs = $this->getJobs();
         $news = $this->getNews();
         $stats = $this->getStats();
+        $programs = Program::query()->where('is_visible', true)->orderBy('sort_order')->orderBy('id')->get();
 
         return response()->json([
             'notices' => ['data' => NoticeResource::collection($notices)],
@@ -40,13 +44,14 @@ class HomepageController extends Controller
             'jobs' => ['data' => JobResource::collection($jobs)],
             'news' => ['data' => NewsResource::collection($news)],
             'stats' => $stats,
+            'programs' => ['data' => ProgramResource::collection($programs)],
         ]);
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Collection<int, Notice>
+     * @return Collection<int, Notice>
      */
-    private function getNotices(Request $request): \Illuminate\Database\Eloquent\Collection
+    private function getNotices(Request $request): Collection
     {
         $query = Notice::query()->orderBy('sort_order')->orderBy('id');
 
@@ -58,9 +63,9 @@ class HomepageController extends Controller
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Collection<int, Event>
+     * @return Collection<int, Event>
      */
-    private function getUpcomingEvents(): \Illuminate\Database\Eloquent\Collection
+    private function getUpcomingEvents(): Collection
     {
         return Event::query()
             ->withCount('registrations')
@@ -71,9 +76,9 @@ class HomepageController extends Controller
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Collection<int, \App\Models\GalleryPhoto>
+     * @return Collection<int, GalleryPhoto>
      */
-    private function getGalleryPhotos(): \Illuminate\Database\Eloquent\Collection
+    private function getGalleryPhotos(): Collection
     {
         return GalleryPhoto::query()
             ->orderBy('sort_order')
@@ -82,9 +87,9 @@ class HomepageController extends Controller
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Collection<int, Job>
+     * @return Collection<int, Job>
      */
-    private function getJobs(): \Illuminate\Database\Eloquent\Collection
+    private function getJobs(): Collection
     {
         return Job::query()
             ->orderBy('sort_order')
@@ -93,9 +98,9 @@ class HomepageController extends Controller
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Collection<int, News>
+     * @return Collection<int, News>
      */
-    private function getNews(): \Illuminate\Database\Eloquent\Collection
+    private function getNews(): Collection
     {
         $query = News::query()
             ->orderByDesc('published_at')

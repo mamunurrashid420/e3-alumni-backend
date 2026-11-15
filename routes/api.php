@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\MemberTypeController;
 use App\Http\Controllers\Api\NewsController;
 use App\Http\Controllers\Api\NoticeController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\ProgramController;
 use App\Http\Controllers\Api\PublicMemberController;
 use App\Http\Controllers\Api\ScholarshipApplicationController;
 use App\Http\Controllers\Api\ScholarshipController;
@@ -84,6 +85,9 @@ Route::get('/downloads', [DownloadController::class, 'index']);
 
 // Homepage: single combined endpoint for all public homepage data
 Route::get('/homepage', [HomepageController::class, 'index'])->middleware(OptionalSanctumAuth::class);
+
+// Homepage program cards (public: visible only; with auth super_admin sees all)
+Route::get('/programs', [ProgramController::class, 'index'])->middleware(OptionalSanctumAuth::class);
 
 // Site settings (public read)
 Route::get('/site-settings', [SiteSettingController::class, 'show']);
@@ -228,6 +232,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/scholarships/{scholarship}', [ScholarshipController::class, 'show']);
         Route::put('/scholarships/{scholarship}', [ScholarshipController::class, 'update']);
         Route::delete('/scholarships/{scholarship}', [ScholarshipController::class, 'destroy']);
+
+        // Programs (super admin only). Reorder is registered before /programs/{program}.
+        Route::post('/programs/reorder', [ProgramController::class, 'reorder']);
+        Route::post('/programs', [ProgramController::class, 'store']);
+        Route::match(['put', 'post'], '/programs/{program}', [ProgramController::class, 'update']);
+        Route::delete('/programs/{program}', [ProgramController::class, 'destroy']);
 
         // Site settings (super admin only; GET /site-settings is public)
         Route::match(['put', 'post'], '/site-settings', [SiteSettingController::class, 'update']);
