@@ -147,6 +147,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Self-declaration (member submits)
     Route::post('/self-declarations', [SelfDeclarationController::class, 'store']);
+    Route::get('/user/self-declaration', [SelfDeclarationController::class, 'mine']);
 
     // Event registration (member only)
     Route::post('/events/{event}/register', [EventController::class, 'register']);

@@ -17,6 +17,7 @@ class SelfDeclarationsExport extends AdminListExport
         return [
             'ID' => fn (SelfDeclaration $r): mixed => $r->id,
             'Status' => fn (SelfDeclaration $r): mixed => $r->status,
+            'Term' => fn (SelfDeclaration $r): mixed => $r->term?->label,
             'Member ID' => fn (SelfDeclaration $r): mixed => $r->user?->member_id,
             'Name' => fn (SelfDeclaration $r): mixed => $r->name,
             'Secondary Type' => fn (SelfDeclaration $r): mixed => $r->secondaryMemberType?->name,

@@ -6,11 +6,15 @@ use App\Enums\SelfDeclarationStatus;
 use App\Exports\SelfDeclarationsExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StoreSelfDeclarationRequest;
+use App\Http\Resources\Api\CommitteeTermResource;
 use App\Http\Resources\Api\SelfDeclarationResource;
+use App\Models\CommitteeTerm;
+use App\Models\ExecutiveCommitteeMember;
 use App\Models\SelfDeclaration;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
@@ -27,7 +31,7 @@ class SelfDeclarationController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $query = SelfDeclaration::query()->with(['user', 'secondaryMemberType', 'approvedBy']);
+        $query = SelfDeclaration::query()->with(['user', 'secondaryMemberType', 'approvedBy', 'term']);
 
         $this->applyListFilters($query, $request);
 
@@ -48,26 +52,32 @@ class SelfDeclarationController extends Controller
             abort(401, 'Unauthenticated.');
         }
 
-        // Check if user already has a secondary member type
-        if ($user->secondary_member_type_id !== null) {
+        $term = CommitteeTerm::openForDeclarations();
+        if (! $term) {
             return response()->json([
-                'message' => 'You already have a secondary member type assigned.',
+                'message' => 'Self-declarations for the next committee are not open yet.',
             ], 422);
         }
 
-        // Check if user already has a pending self-declaration
-        $existingDeclaration = SelfDeclaration::where('user_id', $user->id)
-            ->where('status', SelfDeclarationStatus::Pending)
-            ->first();
+        $statuses = SelfDeclaration::where('user_id', $user->id)
+            ->where('committee_term_id', $term->id)
+            ->pluck('status');
 
-        if ($existingDeclaration) {
+        if ($statuses->contains(SelfDeclarationStatus::Pending)) {
             return response()->json([
                 'message' => 'You already have a pending self-declaration.',
             ], 422);
         }
 
+        if ($statuses->contains(SelfDeclarationStatus::Approved)) {
+            return response()->json([
+                'message' => 'Your self-declaration for this committee term is already approved.',
+            ], 422);
+        }
+
         $data = $request->validated();
         $data['user_id'] = $user->id;
+        $data['committee_term_id'] = $term->id;
         $data['status'] = SelfDeclarationStatus::Pending;
 
         // Handle signature file upload
@@ -79,11 +89,31 @@ class SelfDeclarationController extends Controller
         }
 
         $selfDeclaration = SelfDeclaration::create($data);
-        $selfDeclaration->load(['user', 'secondaryMemberType']);
+        $selfDeclaration->load(['user', 'secondaryMemberType', 'term']);
 
         return (new SelfDeclarationResource($selfDeclaration))
             ->response()
             ->setStatusCode(201);
+    }
+
+    /**
+     * The term open for filing and the signed-in member's latest declaration in it.
+     */
+    public function mine(Request $request): JsonResponse
+    {
+        $term = CommitteeTerm::openForDeclarations();
+        $declaration = $term
+            ? SelfDeclaration::where('user_id', $request->user()->id)
+                ->where('committee_term_id', $term->id)
+                ->with(['secondaryMemberType', 'term'])
+                ->latest('id')
+                ->first()
+            : null;
+
+        return response()->json([
+            'term' => $term ? new CommitteeTermResource($term) : null,
+            'declaration' => $declaration ? new SelfDeclarationResource($declaration) : null,
+        ]);
     }
 
     /**
@@ -95,7 +125,7 @@ class SelfDeclarationController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $selfDeclaration->load(['user', 'secondaryMemberType', 'approvedBy']);
+        $selfDeclaration->load(['user', 'secondaryMemberType', 'approvedBy', 'term']);
 
         return (new SelfDeclarationResource($selfDeclaration))->response();
     }
@@ -115,23 +145,22 @@ class SelfDeclarationController extends Controller
             ], 422);
         }
 
-        // Update user's secondary_member_type_id
-        $selfDeclaration->user->update([
-            'secondary_member_type_id' => $selfDeclaration->secondary_member_type_id,
-        ]);
+        $added = DB::transaction(function () use ($request, $selfDeclaration) {
+            $selfDeclaration->update([
+                'status' => SelfDeclarationStatus::Approved,
+                'approved_by' => $request->user()->id,
+                'approved_at' => now(),
+            ]);
 
-        // Update self-declaration status
-        $selfDeclaration->update([
-            'status' => SelfDeclarationStatus::Approved,
-            'approved_by' => $request->user()->id,
-            'approved_at' => now(),
-        ]);
+            return $this->addToCommittee($selfDeclaration);
+        });
 
-        $selfDeclaration->load(['user', 'secondaryMemberType', 'approvedBy']);
+        $selfDeclaration->load(['user', 'secondaryMemberType', 'approvedBy', 'term']);
 
         return response()->json([
-            'message' => 'Self-declaration approved successfully. Secondary member type assigned.',
+            'message' => $this->approvalMessage($selfDeclaration, $added),
             'self_declaration' => new SelfDeclarationResource($selfDeclaration),
+            'added_to_committee' => $added,
         ]);
     }
 
@@ -157,7 +186,7 @@ class SelfDeclarationController extends Controller
             'rejected_reason' => $request->input('rejected_reason'),
         ]);
 
-        $selfDeclaration->load(['user', 'secondaryMemberType', 'approvedBy']);
+        $selfDeclaration->load(['user', 'secondaryMemberType', 'approvedBy', 'term']);
 
         return response()->json([
             'message' => 'Self-declaration rejected successfully.',
@@ -174,7 +203,7 @@ class SelfDeclarationController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $query = SelfDeclaration::query()->with(['user', 'secondaryMemberType', 'approvedBy'])->latest();
+        $query = SelfDeclaration::query()->with(['user', 'secondaryMemberType', 'approvedBy', 'term'])->latest();
         $this->applyListFilters($query, $request);
 
         return Excel::download(new SelfDeclarationsExport($query), 'self-declarations-'.now()->format('Y-m-d').'.xlsx');
@@ -190,5 +219,60 @@ class SelfDeclarationController extends Controller
         if ($request->has('status')) {
             $query->where('status', $request->status);
         }
+
+        if ($request->filled('term')) {
+            $query->where('committee_term_id', $request->integer('term'));
+        }
+    }
+
+    /**
+     * Add the declaring member to the declaration's term with the declared post, unless they already hold
+     * that post there. Returns whether an entry was added.
+     */
+    private function addToCommittee(SelfDeclaration $selfDeclaration): bool
+    {
+        $term = $selfDeclaration->term;
+        if (! $term) {
+            return false;
+        }
+
+        $exists = ExecutiveCommitteeMember::query()
+            ->where('committee_term_id', $term->id)
+            ->where('user_id', $selfDeclaration->user_id)
+            ->where('member_type_id', $selfDeclaration->secondary_member_type_id)
+            ->exists();
+
+        if ($exists) {
+            return false;
+        }
+
+        ExecutiveCommitteeMember::create([
+            'committee_term_id' => $term->id,
+            'user_id' => $selfDeclaration->user_id,
+            'member_type_id' => $selfDeclaration->secondary_member_type_id,
+            'served_from' => $term->starts_on,
+            'served_to' => $term->ends_on,
+            'sort_order' => ExecutiveCommitteeMember::nextSortOrder($term->id),
+        ]);
+
+        return true;
+    }
+
+    /**
+     * The approve response message: which term's committee the member joined, or that they were already on it.
+     */
+    private function approvalMessage(SelfDeclaration $selfDeclaration, bool $added): string
+    {
+        if (! $selfDeclaration->term) {
+            return 'Self-declaration approved.';
+        }
+
+        $name = $selfDeclaration->user?->name;
+        $term = $selfDeclaration->term->label;
+        $post = $selfDeclaration->secondaryMemberType?->name;
+
+        return $added
+            ? "Self-declaration approved. {$name} was added to the {$term} executive committee as {$post}."
+            : "Self-declaration approved. {$name} is already on the {$term} executive committee as {$post}.";
     }
 }

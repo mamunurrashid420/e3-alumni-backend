@@ -26,6 +26,7 @@ class SelfDeclarationResource extends JsonResource
                     'member_id' => $this->user->member_id,
                 ];
             }),
+            'committee_term' => $this->whenLoaded('term', fn () => $this->term ? ['id' => $this->term->id, 'label' => $this->term->label] : null),
             'name' => $this->name,
             'signature_file' => $this->signature_file ? Storage::disk('public')->url($this->signature_file) : null,
             'secondary_member_type' => $this->whenLoaded('secondaryMemberType', function () {

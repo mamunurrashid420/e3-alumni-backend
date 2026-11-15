@@ -3,12 +3,14 @@
 namespace Database\Factories;
 
 use App\Enums\SelfDeclarationStatus;
+use App\Models\CommitteeTerm;
 use App\Models\MemberType;
+use App\Models\SelfDeclaration;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\SelfDeclaration>
+ * @extends Factory<SelfDeclaration>
  */
 class SelfDeclarationFactory extends Factory
 {
@@ -23,6 +25,7 @@ class SelfDeclarationFactory extends Factory
 
         return [
             'user_id' => User::factory(),
+            'committee_term_id' => CommitteeTerm::factory(),
             'name' => fake()->name(),
             'signature_file' => null,
             'secondary_member_type_id' => $secondaryTypeId ?? 1,

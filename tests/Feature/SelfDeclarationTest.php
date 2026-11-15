@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\SelfDeclarationStatus;
+use App\Models\CommitteeTerm;
 use App\Models\MemberType;
 use App\Models\SelfDeclaration;
 use App\Models\User;
@@ -12,6 +13,7 @@ uses(RefreshDatabase::class);
 
 beforeEach(function () {
     Storage::fake('public');
+    $this->term = CommitteeTerm::factory()->create();
 });
 
 it('allows user to resubmit self-declaration after rejection', function () {
@@ -22,6 +24,7 @@ it('allows user to resubmit self-declaration after rejection', function () {
 
     SelfDeclaration::create([
         'user_id' => $user->id,
+        'committee_term_id' => $this->term->id,
         'name' => 'Previous Name',
         'signature_file' => 'old/signature.png',
         'secondary_member_type_id' => $memberType->id,
@@ -57,6 +60,7 @@ it('rejects submission when user has pending self-declaration', function () {
 
     SelfDeclaration::create([
         'user_id' => $user->id,
+        'committee_term_id' => $this->term->id,
         'name' => 'Pending Name',
         'signature_file' => 'pending/signature.png',
         'secondary_member_type_id' => $memberType->id,
