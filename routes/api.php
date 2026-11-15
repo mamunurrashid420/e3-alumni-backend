@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\PublicMemberController;
 use App\Http\Controllers\Api\ScholarshipApplicationController;
 use App\Http\Controllers\Api\ScholarshipController;
 use App\Http\Controllers\Api\SelfDeclarationController;
+use App\Http\Controllers\Api\SiteSettingController;
 use App\Http\Controllers\Api\StatsController;
 use App\Http\Controllers\Api\TokenController;
 use App\Http\Controllers\Api\UserController;
@@ -83,6 +84,9 @@ Route::get('/downloads', [DownloadController::class, 'index']);
 
 // Homepage: single combined endpoint for all public homepage data
 Route::get('/homepage', [HomepageController::class, 'index'])->middleware(OptionalSanctumAuth::class);
+
+// Site settings (public read)
+Route::get('/site-settings', [SiteSettingController::class, 'show']);
 
 // Homepage stats (public)
 Route::get('/stats', [StatsController::class, 'index']);
