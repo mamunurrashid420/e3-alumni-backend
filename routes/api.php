@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AdvisoryBodyMemberController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BatchRepresentativeController;
+use App\Http\Controllers\Api\CertificateSignatoryController;
 use App\Http\Controllers\Api\CommitteeTermController;
 use App\Http\Controllers\Api\ConveningCommitteeMemberController;
 use App\Http\Controllers\Api\DownloadController;
@@ -148,6 +149,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Self-declaration (member submits)
     Route::post('/self-declarations', [SelfDeclarationController::class, 'store']);
     Route::get('/user/self-declaration', [SelfDeclarationController::class, 'mine']);
+    Route::get('/user/certificate-signatories', [CertificateSignatoryController::class, 'show']);
 
     // Event registration (member only)
     Route::post('/events/{event}/register', [EventController::class, 'register']);
