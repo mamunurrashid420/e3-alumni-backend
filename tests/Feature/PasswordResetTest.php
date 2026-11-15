@@ -129,3 +129,158 @@ it('limits forgot-password to 5 requests per hour per ip', function () {
 
     $this->postJson('/api/forgot-password', ['email_or_phone' => '01990000006'])->assertStatus(429);
 });
+
+/**
+ * Request a reset code for the user and return the code that was texted.
+ */
+function requestResetCode(User $user): string
+{
+    test()->postJson('/api/forgot-password', ['email_or_phone' => $user->phone])->assertOk();
+
+    return Notification::sent($user, PasswordResetCodeSms::class)->last()->code;
+}
+
+/**
+ * @return array<string, string>
+ */
+function resetPayload(User $user, string $code, string $password = 'newpass123'): array
+{
+    return [
+        'email_or_phone' => $user->phone,
+        'code' => $code,
+        'password' => $password,
+        'password_confirmation' => $password,
+    ];
+}
+
+function wrongCode(string $code): string
+{
+    return $code === '000000' ? '111111' : '000000';
+}
+
+it('resets the password with a valid code and revokes all tokens', function () {
+    $user = member();
+    $user->createToken('a');
+    $user->createToken('b');
+    $code = requestResetCode($user);
+
+    $this->postJson('/api/reset-password', resetPayload($user, $code))
+        ->assertOk()
+        ->assertJson(['message' => 'Your password has been reset. You can now log in.']);
+
+    $user->refresh();
+    expect(Hash::check('newpass123', $user->password))->toBeTrue()
+        ->and($user->tokens()->count())->toBe(0)
+        ->and($user->passwordResetCode)->toBeNull();
+});
+
+it('rejects a wrong code with the generic error', function () {
+    $user = member();
+    $oldHash = $user->password;
+    $code = requestResetCode($user);
+
+    $this->postJson('/api/reset-password', resetPayload($user, wrongCode($code)))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.code.0', 'The code is invalid or has expired.');
+
+    expect($user->fresh()->password)->toBe($oldHash)
+        ->and($user->fresh()->passwordResetCode->attempts)->toBe(1);
+});
+
+it('rejects an expired code', function () {
+    $user = member();
+    $code = requestResetCode($user);
+
+    $this->travel(11)->minutes();
+
+    $this->postJson('/api/reset-password', resetPayload($user, $code))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.code.0', 'The code is invalid or has expired.');
+});
+
+it('deletes the code after 5 wrong attempts', function () {
+    $user = member();
+    $code = requestResetCode($user);
+
+    foreach (range(1, 5) as $i) {
+        $this->postJson('/api/reset-password', resetPayload($user, wrongCode($code)))->assertUnprocessable();
+    }
+
+    expect($user->fresh()->passwordResetCode)->toBeNull();
+
+    $this->postJson('/api/reset-password', resetPayload($user, $code))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.code.0', 'The code is invalid or has expired.');
+});
+
+it('does not accept one member\'s code for another', function () {
+    $a = member();
+    $b = member();
+    $codeA = requestResetCode($a);
+    $codeB = requestResetCode($b);
+
+    if ($codeA === $codeB) {
+        $this->markTestSkipped('Both members drew the same random code.');
+    }
+
+    $this->postJson('/api/reset-password', resetPayload($b, $codeA))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.code.0', 'The code is invalid or has expired.');
+});
+
+it('stops accepting the old code after a new one is requested', function () {
+    $user = member();
+    $oldCode = requestResetCode($user);
+    $this->travel(121)->seconds();
+    $newCode = requestResetCode($user);
+
+    if ($oldCode === $newCode) {
+        $this->markTestSkipped('Both requests drew the same random code.');
+    }
+
+    $this->postJson('/api/reset-password', resetPayload($user, $oldCode))->assertUnprocessable();
+    $this->postJson('/api/reset-password', resetPayload($user, $newCode))->assertOk();
+});
+
+it('rejects an unknown account with the same generic error', function () {
+    $this->postJson('/api/reset-password', [
+        'email_or_phone' => '01999999999',
+        'code' => '123456',
+        'password' => 'newpass123',
+        'password_confirmation' => 'newpass123',
+    ])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.code.0', 'The code is invalid or has expired.');
+});
+
+it('requires a confirmed password of at least 8 characters', function (string $password, string $confirmation) {
+    $user = member();
+    $code = requestResetCode($user);
+
+    $this->postJson('/api/reset-password', array_merge(resetPayload($user, $code), [
+        'password' => $password,
+        'password_confirmation' => $confirmation,
+    ]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('password');
+
+    expect($user->fresh()->passwordResetCode)->not->toBeNull();
+})->with([
+    'too short' => ['short1', 'short1'],
+    'not confirmed' => ['newpass123', 'different123'],
+]);
+
+it('limits reset-password to 10 requests per hour per ip', function () {
+    $payload = [
+        'email_or_phone' => '01999999999',
+        'code' => '123456',
+        'password' => 'newpass123',
+        'password_confirmation' => 'newpass123',
+    ];
+
+    foreach (range(1, 10) as $i) {
+        $this->postJson('/api/reset-password', $payload)->assertUnprocessable();
+    }
+
+    $this->postJson('/api/reset-password', $payload)->assertStatus(429);
+});

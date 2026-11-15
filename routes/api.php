@@ -58,6 +58,7 @@ Route::match(['put', 'post'], '/user/profile', [UserController::class, 'updateMe
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/forgot-password', [PasswordController::class, 'forgot'])->middleware('throttle:forgot-password');
+Route::post('/reset-password', [PasswordController::class, 'reset'])->middleware('throttle:reset-password');
 
 // Membership application routes (public)
 Route::post('/membership-applications', [MembershipApplicationController::class, 'store']);

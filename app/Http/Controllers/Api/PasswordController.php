@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\ForgotPasswordRequest;
+use App\Http\Requests\Api\ResetPasswordRequest;
 use App\Models\User;
 use App\Notifications\PasswordResetCodeSms;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\ValidationException;
 
 class PasswordController extends Controller
 {
@@ -24,6 +26,8 @@ class PasswordController extends Controller
     ];
 
     private const CODE_TTL_MINUTES = 10;
+
+    private const MAX_CODE_ATTEMPTS = 5;
 
     /**
      * Text a reset code to a member. Always answers the same way so it never reveals whether an account exists.
@@ -46,6 +50,44 @@ class PasswordController extends Controller
 
         return response()->json([
             'message' => 'If an account matches, a code has been sent to its registered phone.',
+        ]);
+    }
+
+    /**
+     * Set a new password with a texted code. Every failure gives the same error; 5 wrong codes use the code up.
+     */
+    public function reset(ResetPasswordRequest $request): JsonResponse
+    {
+        $user = User::findByEmailOrPhone($request->string('email_or_phone')->toString());
+        $resetCode = $user?->passwordResetCode;
+
+        if (! $resetCode || $resetCode->expires_at->isPast()) {
+            $this->failInvalidCode();
+        }
+
+        if (! Hash::check($request->string('code')->toString(), $resetCode->code_hash)) {
+            $resetCode->increment('attempts');
+
+            if ($resetCode->attempts >= self::MAX_CODE_ATTEMPTS) {
+                $resetCode->delete();
+            }
+
+            $this->failInvalidCode();
+        }
+
+        $user->update(['password' => Hash::make($request->string('password')->toString())]);
+        $resetCode->delete();
+        $user->tokens()->delete();
+
+        return response()->json([
+            'message' => 'Your password has been reset. You can now log in.',
+        ]);
+    }
+
+    private function failInvalidCode(): never
+    {
+        throw ValidationException::withMessages([
+            'code' => 'The code is invalid or has expired.',
         ]);
     }
 
