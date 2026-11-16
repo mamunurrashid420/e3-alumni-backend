@@ -185,3 +185,98 @@ it('rejects unknown scholarship without a server error', function () {
     ])->assertUnprocessable()
         ->assertJsonValidationErrors(['scholarship_id']);
 });
+
+it('assigns roll numbers from one counter across scholarships', function () {
+    $a = examScholarship(['title' => 'A']);
+    $b = examScholarship(['title' => 'B']);
+    $first = ScholarshipApplication::factory()->create(['scholarship_id' => $a->id]);
+    $second = ScholarshipApplication::factory()->create(['scholarship_id' => $b->id]);
+    $third = ScholarshipApplication::factory()->create(['scholarship_id' => $a->id]);
+
+    foreach ([$first, $second, $third] as $application) {
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson("/api/scholarship-applications/{$application->id}/approve")
+            ->assertSuccessful();
+    }
+
+    expect($first->fresh()->roll_number)->toBe(1)
+        ->and($second->fresh()->roll_number)->toBe(2)
+        ->and($third->fresh()->roll_number)->toBe(3);
+});
+
+it('returns the roll number in the approve response', function () {
+    $application = ScholarshipApplication::factory()->create(['scholarship_id' => examScholarship()->id]);
+
+    $this->actingAs($this->admin, 'sanctum')
+        ->postJson("/api/scholarship-applications/{$application->id}/approve")
+        ->assertJsonPath('data.roll_number', 1);
+});
+
+it('does not change roll number when approve is repeated', function () {
+    $application = ScholarshipApplication::factory()->create(['scholarship_id' => examScholarship()->id]);
+
+    $this->actingAs($this->admin, 'sanctum')->postJson("/api/scholarship-applications/{$application->id}/approve");
+    $this->actingAs($this->admin, 'sanctum')
+        ->postJson("/api/scholarship-applications/{$application->id}/approve")
+        ->assertUnprocessable();
+
+    expect($application->fresh()->roll_number)->toBe(1);
+});
+
+it('does not give rejected applications a roll number', function () {
+    $application = ScholarshipApplication::factory()->create(['scholarship_id' => examScholarship()->id]);
+
+    $this->actingAs($this->admin, 'sanctum')
+        ->postJson("/api/scholarship-applications/{$application->id}/reject", ['rejected_reason' => 'Incomplete'])
+        ->assertSuccessful();
+
+    expect($application->fresh()->roll_number)->toBeNull();
+});
+
+it('backfills roll numbers for already approved applications', function () {
+    $scholarship = examScholarship();
+    $later = ScholarshipApplication::factory()->approved()->create([
+        'scholarship_id' => $scholarship->id,
+        'approved_at' => now()->subDay(),
+    ]);
+    $earlier = ScholarshipApplication::factory()->approved()->create([
+        'scholarship_id' => $scholarship->id,
+        'approved_at' => now()->subDays(2),
+    ]);
+    $pending = ScholarshipApplication::factory()->create(['scholarship_id' => $scholarship->id]);
+
+    (require database_path('migrations/2026_11_16_100002_backfill_scholarship_application_roll_numbers.php'))->up();
+
+    expect($earlier->fresh()->roll_number)->toBe(1)
+        ->and($later->fresh()->roll_number)->toBe(2)
+        ->and($pending->fresh()->roll_number)->toBeNull();
+});
+
+it('streams the photo to super admins only', function () {
+    $path = UploadedFile::fake()->image('p.jpg')->storeAs('scholarship-applications', 'photo_test.jpg', 'public');
+    $application = ScholarshipApplication::factory()->create([
+        'scholarship_id' => examScholarship()->id,
+        'photo' => $path,
+    ]);
+    $url = "/api/scholarship-applications/{$application->id}/photo";
+
+    $this->actingAs($this->admin, 'sanctum')->get($url)
+        ->assertOk()
+        ->assertHeader('Content-Type', 'image/jpeg');
+
+    $this->actingAs(User::factory()->create(), 'sanctum')->getJson($url)->assertForbidden();
+});
+
+it('requires login for the photo', function () {
+    $application = ScholarshipApplication::factory()->create(['scholarship_id' => examScholarship()->id]);
+
+    $this->getJson("/api/scholarship-applications/{$application->id}/photo")->assertUnauthorized();
+});
+
+it('returns 404 when there is no photo', function () {
+    $application = ScholarshipApplication::factory()->create(['scholarship_id' => examScholarship()->id]);
+
+    $this->actingAs($this->admin, 'sanctum')
+        ->getJson("/api/scholarship-applications/{$application->id}/photo")
+        ->assertNotFound();
+});

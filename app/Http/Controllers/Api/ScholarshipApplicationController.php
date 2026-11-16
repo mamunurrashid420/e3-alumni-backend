@@ -11,9 +11,12 @@ use App\Models\ScholarshipApplication;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ScholarshipApplicationController extends Controller
 {
@@ -109,11 +112,15 @@ class ScholarshipApplicationController extends Controller
             ], 422);
         }
 
-        $scholarshipApplication->update([
-            'status' => ScholarshipApplicationStatus::Approved,
-            'approved_by' => $request->user()->id,
-            'approved_at' => now(),
-        ]);
+        DB::transaction(function () use ($request, $scholarshipApplication): void {
+            $scholarshipApplication->update([
+                'status' => ScholarshipApplicationStatus::Approved,
+                'approved_by' => $request->user()->id,
+                'approved_at' => now(),
+            ]);
+
+            $scholarshipApplication->assignNextRollNumber();
+        });
 
         $scholarshipApplication->load('scholarship');
 
@@ -121,6 +128,27 @@ class ScholarshipApplicationController extends Controller
             'message' => 'Application approved successfully.',
             'data' => new ScholarshipApplicationResource($scholarshipApplication),
         ]);
+    }
+
+    /**
+     * Stream the applicant's photo (super_admin only).
+     *
+     * Served through the API so the admin app can draw it into an admit card PDF without
+     * cross-origin restrictions on the public storage URL.
+     */
+    public function photo(Request $request, ScholarshipApplication $scholarshipApplication): StreamedResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $path = $scholarshipApplication->photo;
+
+        if (! $path || ! Storage::disk('public')->exists($path)) {
+            abort(404, 'Photo not found.');
+        }
+
+        return Storage::disk('public')->response($path);
     }
 
     /**

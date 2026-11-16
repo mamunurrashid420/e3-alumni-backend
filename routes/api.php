@@ -272,6 +272,7 @@ Route::middleware('auth:sanctum')->group(function () {
         // Scholarship applications (super admin only)
         Route::get('/scholarship-applications', [ScholarshipApplicationController::class, 'index']);
         Route::get('/scholarship-applications/{scholarshipApplication}', [ScholarshipApplicationController::class, 'show']);
+        Route::get('/scholarship-applications/{scholarshipApplication}/photo', [ScholarshipApplicationController::class, 'photo']);
         Route::post('/scholarship-applications/{scholarshipApplication}/approve', [ScholarshipApplicationController::class, 'approve']);
         Route::post('/scholarship-applications/{scholarshipApplication}/reject', [ScholarshipApplicationController::class, 'reject']);
     });

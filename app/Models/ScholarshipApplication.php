@@ -8,6 +8,7 @@ use Database\Factories\ScholarshipApplicationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 
 class ScholarshipApplication extends Model
 {
@@ -83,6 +84,28 @@ class ScholarshipApplication extends Model
     public function approvedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    /**
+     * Advisory lock key that serialises roll number assignment.
+     */
+    public const ROLL_NUMBER_LOCK = 730_100;
+
+    /**
+     * Give this application the next roll number from the counter shared by all scholarships.
+     *
+     * Does nothing when it already has one. Must run inside a database transaction.
+     */
+    public function assignNextRollNumber(): void
+    {
+        if ($this->roll_number !== null) {
+            return;
+        }
+
+        DB::select('select pg_advisory_xact_lock(?)', [self::ROLL_NUMBER_LOCK]);
+
+        $this->roll_number = (int) static::query()->max('roll_number') + 1;
+        $this->save();
     }
 
     /**
