@@ -59,6 +59,7 @@ class ScholarshipApplication extends Model
             'date_of_birth' => 'date',
             'gender' => Gender::class,
             'roll_number' => 'integer',
+            'certificate_serial' => 'integer',
         ];
     }
 
@@ -105,6 +106,29 @@ class ScholarshipApplication extends Model
         DB::select('select pg_advisory_xact_lock(?)', [self::ROLL_NUMBER_LOCK]);
 
         $this->roll_number = (int) static::query()->max('roll_number') + 1;
+        $this->save();
+    }
+
+    /**
+     * Advisory lock key that serialises certificate serial assignment.
+     */
+    public const CERTIFICATE_SERIAL_LOCK = 730_200;
+
+    /**
+     * Give this application the next certificate serial from the counter shared by all scholarships.
+     *
+     * Keeps an existing serial so a winner who is unmarked and marked again gets the same number.
+     * Must run inside a database transaction.
+     */
+    public function assignCertificateSerialIfMissing(): void
+    {
+        if ($this->certificate_serial !== null) {
+            return;
+        }
+
+        DB::select('select pg_advisory_xact_lock(?)', [self::CERTIFICATE_SERIAL_LOCK]);
+
+        $this->certificate_serial = (int) static::query()->max('certificate_serial') + 1;
         $this->save();
     }
 

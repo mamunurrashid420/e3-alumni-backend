@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\PublicExecutiveCommitteeController;
 use App\Http\Controllers\Api\PublicMemberController;
 use App\Http\Controllers\Api\ScholarshipApplicationController;
 use App\Http\Controllers\Api\ScholarshipController;
+use App\Http\Controllers\Api\ScholarshipHolderController;
 use App\Http\Controllers\Api\SelfDeclarationController;
 use App\Http\Controllers\Api\SiteSettingController;
 use App\Http\Controllers\Api\StatsController;
@@ -74,6 +75,7 @@ Route::get('/member-types', [MemberTypeController::class, 'index']);
 
 // Scholarships (public read active; index checks auth for admin)
 Route::get('/scholarships', [ScholarshipController::class, 'index']);
+Route::get('/scholarship-holders', [ScholarshipHolderController::class, 'index']);
 
 // Scholarship application (public submit; user_id set if authenticated)
 Route::post('/scholarship-applications', [ScholarshipApplicationController::class, 'store']);
@@ -273,6 +275,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/scholarship-applications', [ScholarshipApplicationController::class, 'index']);
         Route::get('/scholarship-applications/{scholarshipApplication}', [ScholarshipApplicationController::class, 'show']);
         Route::get('/scholarship-applications/{scholarshipApplication}/photo', [ScholarshipApplicationController::class, 'photo']);
+        Route::put('/scholarship-applications/{scholarshipApplication}/winner', [ScholarshipApplicationController::class, 'markWinner']);
+        Route::delete('/scholarship-applications/{scholarshipApplication}/winner', [ScholarshipApplicationController::class, 'unmarkWinner']);
+        Route::get('/scholarship-grades', [ScholarshipApplicationController::class, 'grades']);
         Route::post('/scholarship-applications/{scholarshipApplication}/approve', [ScholarshipApplicationController::class, 'approve']);
         Route::post('/scholarship-applications/{scholarshipApplication}/reject', [ScholarshipApplicationController::class, 'reject']);
     });

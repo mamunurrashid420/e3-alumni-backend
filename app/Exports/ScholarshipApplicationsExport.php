@@ -26,6 +26,8 @@ class ScholarshipApplicationsExport extends AdminListExport
             'School' => fn (ScholarshipApplication $r): mixed => $r->school_name,
             'Parent/Guardian' => fn (ScholarshipApplication $r): mixed => $r->parent_or_guardian_name,
             'Roll No' => fn (ScholarshipApplication $r): mixed => $r->roll_number,
+            'Grade' => fn (ScholarshipApplication $r): mixed => $r->scholarship_grade,
+            'Certificate Serial' => fn (ScholarshipApplication $r): mixed => $r->certificate_serial,
             'EIIN' => fn (ScholarshipApplication $r): mixed => $r->eiin,
             'Father' => fn (ScholarshipApplication $r): mixed => $r->father_name,
             'Mother' => fn (ScholarshipApplication $r): mixed => $r->mother_name,

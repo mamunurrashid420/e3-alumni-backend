@@ -33,6 +33,8 @@ class ScholarshipApplicationResource extends JsonResource
             'gender' => $this->gender?->value,
             'photo' => $this->photo ? Storage::disk('public')->url($this->photo) : null,
             'roll_number' => $this->roll_number,
+            'scholarship_grade' => $this->scholarship_grade,
+            'certificate_serial' => $this->certificate_serial,
             'academic_proof_file' => $this->academic_proof_file ? Storage::disk('public')->url($this->academic_proof_file) : null,
             'other_document_file' => $this->other_document_file ? Storage::disk('public')->url($this->other_document_file) : null,
             'statement' => $this->statement,

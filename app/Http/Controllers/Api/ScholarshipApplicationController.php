@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Enums\ScholarshipApplicationStatus;
 use App\Exports\ScholarshipApplicationsExport;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\MarkScholarshipWinnerRequest;
 use App\Http\Requests\Api\StoreScholarshipApplicationRequest;
 use App\Http\Resources\Api\ScholarshipApplicationResource;
 use App\Models\ScholarshipApplication;
@@ -128,6 +129,76 @@ class ScholarshipApplicationController extends Controller
             'message' => 'Application approved successfully.',
             'data' => new ScholarshipApplicationResource($scholarshipApplication),
         ]);
+    }
+
+    /**
+     * Mark an approved exam application as a scholarship winner, or change its grade (super_admin only).
+     */
+    public function markWinner(MarkScholarshipWinnerRequest $request, ScholarshipApplication $scholarshipApplication): JsonResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $scholarshipApplication->load('scholarship');
+
+        if (
+            $scholarshipApplication->status !== ScholarshipApplicationStatus::Approved
+            || $scholarshipApplication->roll_number === null
+            || ! $scholarshipApplication->scholarship?->has_admit_card
+        ) {
+            return response()->json([
+                'message' => 'Only approved exam applications with a roll number can be marked as winners.',
+            ], 422);
+        }
+
+        DB::transaction(function () use ($request, $scholarshipApplication): void {
+            $scholarshipApplication->scholarship_grade = $request->validated('scholarship_grade');
+            $scholarshipApplication->save();
+            $scholarshipApplication->assignCertificateSerialIfMissing();
+        });
+
+        return response()->json([
+            'message' => 'Winner saved.',
+            'data' => new ScholarshipApplicationResource($scholarshipApplication),
+        ]);
+    }
+
+    /**
+     * Remove the winner mark; the certificate serial is kept for reuse (super_admin only).
+     */
+    public function unmarkWinner(Request $request, ScholarshipApplication $scholarshipApplication): JsonResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $scholarshipApplication->scholarship_grade = null;
+        $scholarshipApplication->save();
+        $scholarshipApplication->load('scholarship');
+
+        return response()->json([
+            'message' => 'Winner removed.',
+            'data' => new ScholarshipApplicationResource($scholarshipApplication),
+        ]);
+    }
+
+    /**
+     * Distinct grades already used, for suggestions when marking winners (super_admin only).
+     */
+    public function grades(Request $request): JsonResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $grades = ScholarshipApplication::query()
+            ->whereNotNull('scholarship_grade')
+            ->distinct()
+            ->orderBy('scholarship_grade')
+            ->pluck('scholarship_grade');
+
+        return response()->json(['data' => $grades]);
     }
 
     /**
