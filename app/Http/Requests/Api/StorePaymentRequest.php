@@ -2,7 +2,11 @@
 
 namespace App\Http\Requests\Api;
 
+use App\Enums\PaymentPurpose;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Enum;
 
 class StorePaymentRequest extends FormRequest
 {
@@ -17,7 +21,7 @@ class StorePaymentRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
@@ -35,10 +39,28 @@ class StorePaymentRequest extends FormRequest
             'mobile_number' => $isAuthenticated
                 ? ['nullable', 'string', 'max:20']
                 : ['required', 'string', 'max:20'],
-            'payment_purpose' => ['required', 'string', new \Illuminate\Validation\Rules\Enum(\App\Enums\PaymentPurpose::class)],
+            'payment_purpose' => ['required', 'string', (new Enum(PaymentPurpose::class))->except(PaymentPurpose::retired())],
+            'payment_purpose_details' => [
+                Rule::requiredIf(fn (): bool => PaymentPurpose::tryFrom((string) $this->input('payment_purpose'))?->requiresDetails() ?? false),
+                'nullable',
+                'string',
+                'max:255',
+            ],
             'payment_method' => ['required', 'string'],
             'payment_amount' => ['required', 'numeric', 'min:0'],
             'payment_proof_file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+        ];
+    }
+
+    /**
+     * Get custom messages for validator errors.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'payment_purpose_details.required' => 'Please describe what this payment is for.',
         ];
     }
 }

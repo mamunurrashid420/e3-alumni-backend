@@ -4,10 +4,11 @@ namespace Database\Factories;
 
 use App\Enums\PaymentPurpose;
 use App\Enums\PaymentStatus;
+use App\Models\Payment;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Payment>
+ * @extends Factory<Payment>
  */
 class PaymentFactory extends Factory
 {
@@ -25,7 +26,11 @@ class PaymentFactory extends Factory
             'name' => fake()->name(),
             'address' => fake()->address(),
             'mobile_number' => fake()->unique()->numerify('01########'),
-            'payment_purpose' => fake()->randomElement(PaymentPurpose::cases()),
+            'payment_purpose' => fake()->randomElement(array_values(array_filter(
+                PaymentPurpose::cases(),
+                fn (PaymentPurpose $purpose): bool => ! $purpose->requiresDetails()
+                    && ! in_array($purpose, PaymentPurpose::retired(), true),
+            ))),
             'payment_amount' => fake()->randomFloat(2, 300, 15000),
             'payment_method' => 'BANK_TRANSFER',
             'payment_proof_file' => null,

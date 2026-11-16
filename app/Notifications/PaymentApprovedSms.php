@@ -7,6 +7,7 @@ use App\Models\Payment;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Str;
 
 class PaymentApprovedSms extends Notification implements ShouldQueue
 {
@@ -35,7 +36,7 @@ class PaymentApprovedSms extends Notification implements ShouldQueue
     public function toSms(object $notifiable): string
     {
         $amount = number_format($this->payment->payment_amount, 2);
-        $purpose = $this->payment->payment_purpose->value;
+        $purpose = Str::limit($this->payment->purposeDescription(), 80);
 
         $message = "Your payment has been approved.\n";
         $message .= "Amount: BDT {$amount}\n";

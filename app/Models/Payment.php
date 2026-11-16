@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\PaymentPurpose;
 use App\Enums\PaymentStatus;
+use Database\Factories\PaymentFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,7 +12,7 @@ use Illuminate\Notifications\Notifiable;
 
 class Payment extends Model
 {
-    /** @use HasFactory<\Database\Factories\PaymentFactory> */
+    /** @use HasFactory<PaymentFactory> */
     use HasFactory, Notifiable;
 
     /**
@@ -25,6 +26,7 @@ class Payment extends Model
         'address',
         'mobile_number',
         'payment_purpose',
+        'payment_purpose_details',
         'payment_method',
         'payment_amount',
         'payment_proof_file',
@@ -47,6 +49,22 @@ class Payment extends Model
             'status' => PaymentStatus::class,
             'approved_at' => 'datetime',
         ];
+    }
+
+    /**
+     * The purpose label, followed by the payer's description when there is one.
+     */
+    public function purposeDescription(): string
+    {
+        if (! $this->payment_purpose) {
+            return 'N/A';
+        }
+
+        $label = $this->payment_purpose->label();
+
+        return filled($this->payment_purpose_details)
+            ? "{$label}: {$this->payment_purpose_details}"
+            : $label;
     }
 
     /**

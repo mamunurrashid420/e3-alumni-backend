@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\PaymentPurpose;
 use App\Models\Payment;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Storage;
@@ -15,13 +14,10 @@ class MoneyReceiptService
      */
     public function generateReceipt(Payment $payment): string
     {
-        // Get payment purpose label
-        $paymentPurposeLabel = $this->getPaymentPurposeLabel($payment->payment_purpose);
-
         // Generate PDF
         $pdf = Pdf::loadView('receipts.money-receipt', [
             'payment' => $payment,
-            'paymentPurposeLabel' => $paymentPurposeLabel,
+            'paymentPurposeLabel' => $payment->purposeDescription(),
         ]);
 
         // Set PDF options
@@ -39,28 +35,5 @@ class MoneyReceiptService
         Storage::disk('public')->put($path, $pdf->output());
 
         return $path;
-    }
-
-    /**
-     * Get the human-readable label for payment purpose.
-     */
-    private function getPaymentPurposeLabel(?PaymentPurpose $purpose): string
-    {
-        if (! $purpose) {
-            return 'N/A';
-        }
-
-        return match ($purpose) {
-            PaymentPurpose::AssociateMembershipFees => 'Associate Membership Fees',
-            PaymentPurpose::GeneralMembershipFees => 'General Membership Fees',
-            PaymentPurpose::LifetimeMembershipFees => 'Lifetime Membership Fees',
-            PaymentPurpose::SpecialYearlyContributionExecutive => 'Special Yearly Contribution (Executive)',
-            PaymentPurpose::YearlySubscriptionAssociateMember => 'Yearly Subscription (Associate Member)',
-            PaymentPurpose::YearlySubscriptionGeneralMember => 'Yearly Subscription (General Member)',
-            PaymentPurpose::YearlySubscriptionLifetimeMember => 'Yearly Subscription (Lifetime Member)',
-            PaymentPurpose::Donations => 'Donations',
-            PaymentPurpose::Patron => 'Patron',
-            PaymentPurpose::Others => 'Others',
-        };
     }
 }

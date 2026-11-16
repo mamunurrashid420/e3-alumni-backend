@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\MembershipApplicationStatus;
+use App\Enums\PaymentPurpose;
 use App\Enums\PaymentStatus;
 use App\Exports\PaymentsExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StorePaymentRequest;
 use App\Http\Requests\Api\UpdatePaymentRequest;
 use App\Http\Resources\Api\PaymentResource;
+use App\Models\MembershipApplication;
 use App\Models\Payment;
 use App\Models\User;
 use App\Notifications\PaymentApprovedSms;
@@ -103,8 +106,8 @@ class PaymentController extends Controller
 
             // Populate address and mobile_number from membership application if not provided
             if (empty($data['address']) || empty($data['mobile_number'])) {
-                $membershipApplication = \App\Models\MembershipApplication::where('email', $user->email)
-                    ->where('status', \App\Enums\MembershipApplicationStatus::Approved)
+                $membershipApplication = MembershipApplication::where('email', $user->email)
+                    ->where('status', MembershipApplicationStatus::Approved)
                     ->latest()
                     ->first();
 
@@ -130,6 +133,10 @@ class PaymentController extends Controller
             $filename = 'payment_proof_'.Str::random(20).'.'.$file->getClientOriginalExtension();
             $path = $file->storeAs('payments', $filename, 'public');
             $data['payment_proof_file'] = $path;
+        }
+
+        if (! PaymentPurpose::from($data['payment_purpose'])->requiresDetails()) {
+            $data['payment_purpose_details'] = null;
         }
 
         // Set default status
@@ -173,6 +180,10 @@ class PaymentController extends Controller
         }
 
         $data = $updateRequest->validated();
+
+        if (! ($updateRequest->effectivePurpose()?->requiresDetails() ?? false)) {
+            $data['payment_purpose_details'] = null;
+        }
 
         // Handle file upload
         if ($updateRequest->hasFile('payment_proof_file')) {
@@ -277,7 +288,7 @@ class PaymentController extends Controller
         }
 
         // Get address and mobile from membership application if available
-        $membershipApplication = \App\Models\MembershipApplication::where('email', $user->email)
+        $membershipApplication = MembershipApplication::where('email', $user->email)
             ->latest()
             ->first();
 
