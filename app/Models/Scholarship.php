@@ -18,6 +18,13 @@ class Scholarship extends Model
         'category',
         'is_active',
         'sort_order',
+        'has_admit_card',
+        'exam_title',
+        'exam_centre',
+        'exam_year',
+        'exam_subjects',
+        'exam_instructions',
+        'results_published_on',
     ];
 
     /**
@@ -29,6 +36,10 @@ class Scholarship extends Model
     {
         return [
             'is_active' => 'boolean',
+            'has_admit_card' => 'boolean',
+            'exam_year' => 'integer',
+            'exam_subjects' => 'array',
+            'results_published_on' => 'date',
         ];
     }
 

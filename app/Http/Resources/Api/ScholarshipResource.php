@@ -21,6 +21,13 @@ class ScholarshipResource extends JsonResource
             'category' => $this->category,
             'is_active' => $this->is_active,
             'sort_order' => $this->sort_order,
+            'has_admit_card' => (bool) $this->has_admit_card,
+            'exam_title' => $this->exam_title,
+            'exam_centre' => $this->exam_centre,
+            'exam_year' => $this->exam_year,
+            'exam_subjects' => $this->exam_subjects,
+            'exam_instructions' => $this->exam_instructions,
+            'results_published_on' => $this->results_published_on?->format('Y-m-d'),
             'created_at' => $this->created_at->toIso8601String(),
             'updated_at' => $this->updated_at->toIso8601String(),
         ];

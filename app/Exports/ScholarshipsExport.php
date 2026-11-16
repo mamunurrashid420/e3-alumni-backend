@@ -21,6 +21,13 @@ class ScholarshipsExport extends AdminListExport
             'Category' => fn (Scholarship $r): mixed => $r->category,
             'Active' => fn (Scholarship $r): mixed => $r->is_active,
             'Description' => fn (Scholarship $r): mixed => $r->description,
+            'Has Admit Card' => fn (Scholarship $r): mixed => $r->has_admit_card,
+            'Exam Title' => fn (Scholarship $r): mixed => $r->exam_title,
+            'Exam Centre' => fn (Scholarship $r): mixed => $r->exam_centre,
+            'Exam Year' => fn (Scholarship $r): mixed => $r->exam_year,
+            'Exam Subjects' => fn (Scholarship $r): mixed => $r->exam_subjects ? implode(', ', $r->exam_subjects) : null,
+            'Exam Instructions' => fn (Scholarship $r): mixed => $r->exam_instructions,
+            'Results Published On' => fn (Scholarship $r): mixed => $r->results_published_on?->format('Y-m-d'),
             'Created At' => fn (Scholarship $r): mixed => $r->created_at,
         ];
     }

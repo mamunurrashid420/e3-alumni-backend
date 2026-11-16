@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api;
 
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreScholarshipRequest extends FormRequest
@@ -17,7 +18,7 @@ class StoreScholarshipRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
@@ -27,6 +28,14 @@ class StoreScholarshipRequest extends FormRequest
             'category' => ['nullable', 'string', 'max:255'],
             'is_active' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
+            'has_admit_card' => ['sometimes', 'boolean'],
+            'exam_title' => ['required_if_accepted:has_admit_card', 'nullable', 'string', 'max:255'],
+            'exam_centre' => ['required_if_accepted:has_admit_card', 'nullable', 'string', 'max:255'],
+            'exam_year' => ['required_if_accepted:has_admit_card', 'nullable', 'integer', 'between:2000,2100'],
+            'exam_subjects' => ['required_if_accepted:has_admit_card', 'nullable', 'array', 'min:1'],
+            'exam_subjects.*' => ['required', 'string', 'max:100'],
+            'exam_instructions' => ['required_if_accepted:has_admit_card', 'nullable', 'string', 'max:5000'],
+            'results_published_on' => ['nullable', 'date'],
         ];
     }
 }
