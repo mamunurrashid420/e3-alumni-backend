@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\ScholarshipApplicationStatus;
 use App\Exports\ScholarshipsExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StoreScholarshipRequest;
@@ -87,6 +88,14 @@ class ScholarshipController extends Controller
     {
         if (! $request->user() || ! $request->user()->isSuperAdmin()) {
             abort(403, 'Forbidden.');
+        }
+
+        // Approved applications hold issued roll numbers, certificate serials and public holders;
+        // deleting them would erase that history and let those numbers be handed out again.
+        if ($scholarship->scholarshipApplications()->where('status', ScholarshipApplicationStatus::Approved)->exists()) {
+            return response()->json([
+                'message' => 'This scholarship has approved applications, so it cannot be deleted. Make it inactive instead.',
+            ], 422);
         }
 
         $scholarship->delete();

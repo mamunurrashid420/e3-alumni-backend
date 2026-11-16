@@ -200,3 +200,27 @@ it('requires login for winner routes', function () {
         ->assertUnauthorized();
     $this->getJson('/api/scholarship-grades')->assertUnauthorized();
 });
+
+it('refuses to delete a scholarship that has approved applications', function () {
+    $scholarship = winnerScholarship();
+    $application = approvedCandidate($scholarship);
+    markWinner($application, 'Talent Pool');
+
+    $this->actingAs($this->admin, 'sanctum')
+        ->deleteJson("/api/scholarships/{$scholarship->id}")
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'This scholarship has approved applications, so it cannot be deleted. Make it inactive instead.');
+
+    expect($scholarship->fresh())->not->toBeNull()
+        ->and($application->fresh()->certificate_serial)->toBe(1);
+});
+
+it('still deletes a scholarship with only pending or rejected applications', function () {
+    $scholarship = winnerScholarship();
+    ScholarshipApplication::factory()->create(['scholarship_id' => $scholarship->id]);
+    ScholarshipApplication::factory()->rejected()->create(['scholarship_id' => $scholarship->id]);
+
+    $this->actingAs($this->admin, 'sanctum')
+        ->deleteJson("/api/scholarships/{$scholarship->id}")
+        ->assertNoContent();
+});
