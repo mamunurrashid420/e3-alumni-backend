@@ -2,14 +2,16 @@
 
 namespace App\Models;
 
+use App\Enums\Gender;
 use App\Enums\ScholarshipApplicationStatus;
+use Database\Factories\ScholarshipApplicationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ScholarshipApplication extends Model
 {
-    /** @use HasFactory<\Database\Factories\ScholarshipApplicationFactory> */
+    /** @use HasFactory<ScholarshipApplicationFactory> */
     use HasFactory;
 
     /**
@@ -26,6 +28,12 @@ class ScholarshipApplication extends Model
         'class_or_grade',
         'school_name',
         'parent_or_guardian_name',
+        'eiin',
+        'father_name',
+        'mother_name',
+        'date_of_birth',
+        'gender',
+        'photo',
         'academic_proof_file',
         'other_document_file',
         'statement',
@@ -47,6 +55,9 @@ class ScholarshipApplication extends Model
         return [
             'status' => ScholarshipApplicationStatus::class,
             'approved_at' => 'datetime',
+            'date_of_birth' => 'date',
+            'gender' => Gender::class,
+            'roll_number' => 'integer',
         ];
     }
 

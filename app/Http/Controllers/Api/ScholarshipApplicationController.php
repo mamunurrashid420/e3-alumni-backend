@@ -40,6 +40,12 @@ class ScholarshipApplicationController extends Controller
             $data['other_document_file'] = $file->storeAs('scholarship-applications', $filename, 'public');
         }
 
+        if ($request->hasFile('photo')) {
+            $file = $request->file('photo');
+            $filename = 'photo_'.Str::random(20).'.'.$file->getClientOriginalExtension();
+            $data['photo'] = $file->storeAs('scholarship-applications', $filename, 'public');
+        }
+
         if ($request->hasFile('applicant_signature')) {
             $file = $request->file('applicant_signature');
             $filename = 'signature_'.Str::random(20).'.'.$file->getClientOriginalExtension();

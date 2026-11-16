@@ -2,12 +2,14 @@
 
 namespace Database\Factories;
 
+use App\Enums\Gender;
 use App\Enums\ScholarshipApplicationStatus;
 use App\Models\Scholarship;
+use App\Models\ScholarshipApplication;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\ScholarshipApplication>
+ * @extends Factory<ScholarshipApplication>
  */
 class ScholarshipApplicationFactory extends Factory
 {
@@ -36,6 +38,17 @@ class ScholarshipApplicationFactory extends Factory
             'user_id' => null,
             'status' => ScholarshipApplicationStatus::Pending,
         ];
+    }
+
+    public function forExam(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'eiin' => fake()->numerify('######'),
+            'father_name' => fake()->name('male'),
+            'mother_name' => fake()->name('female'),
+            'date_of_birth' => fake()->dateTimeBetween('-15 years', '-10 years')->format('Y-m-d'),
+            'gender' => fake()->randomElement(Gender::cases()),
+        ]);
     }
 
     public function pending(): static
