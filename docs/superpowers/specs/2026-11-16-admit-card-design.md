@@ -83,8 +83,9 @@ Validation when `has_admit_card` is true: title, centre, at least one subject, a
 ### Public form (alumni-frontend `ScholarshipApplicationModal.tsx` and `ScholarshipApplicationFormPage.tsx`)
 
 Both forms (modal on public pages, page in member dashboard) get: EIIN, Father's name, Mother's name, Date of birth,
-Gender, Photo. The "Parent/guardian name" field is removed. The six fields are shown and required only when the
-selected scholarship has `has_admit_card`; otherwise hidden. Name fields carry the hint "in English, as in school
+Gender, Photo. The "Parent/guardian name" field is replaced by Father's name and Mother's name, which show for
+every scholarship (optional without an exam). The other four fields show only when the selected scholarship has
+`has_admit_card`. All six are required for exam scholarships. Name fields carry the hint "in English, as in school
 records" (Bangla still works).
 
 The existing School name and Class fields also become required for exam scholarships, since the card prints them.
