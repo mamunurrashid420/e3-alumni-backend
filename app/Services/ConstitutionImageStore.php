@@ -40,6 +40,27 @@ class ConstitutionImageStore
     }
 
     /**
+     * Copy a local image file onto the public disk under a random name the sanitizer accepts.
+     *
+     * @return string The disk path, e.g. `constitution/<name>.png`.
+     */
+    public function storeFromPath(string $absolutePath): string
+    {
+        $extension = strtolower(pathinfo($absolutePath, PATHINFO_EXTENSION));
+        $extension = $extension === 'jpeg' ? 'jpg' : $extension;
+        $path = self::DIRECTORY.'/'.Str::random(32).'.'.$extension;
+
+        $stream = fopen($absolutePath, 'rb');
+        try {
+            Storage::disk('public')->put($path, $stream);
+        } finally {
+            fclose($stream);
+        }
+
+        return $path;
+    }
+
+    /**
      * The `constitution/<name>` paths of photos used in a content string.
      *
      * @return list<string>
