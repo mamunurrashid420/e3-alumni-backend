@@ -68,3 +68,31 @@ it('removes a photo taken out of a page on update', function () {
 
     $disk->assertMissing('constitution/gone.jpg');
 });
+
+it('keeps a fresh upload that no page uses yet when another page is saved', function () {
+    Storage::fake('public');
+    $admin = User::factory()->superAdmin()->create();
+    $res = $this->actingAs($admin, 'sanctum')->post('/api/constitution-pages/images',
+        ['image' => UploadedFile::fake()->image('a.png', 40, 30)], ['Accept' => 'application/json']);
+    $path = 'constitution/'.basename($res->json('data.url'));
+    $other = ConstitutionPage::factory()->create();
+
+    $this->actingAs($admin, 'sanctum')->putJson("/api/constitution-pages/{$other->id}", ['title' => 'নতুন'])->assertOk();
+
+    Storage::disk('public')->assertExists($path);
+});
+
+it('sweeps unreferenced uploads older than a day', function () {
+    Storage::fake('public');
+    $admin = User::factory()->superAdmin()->create();
+    $disk = Storage::disk('public');
+    $disk->put('constitution/old.png', 'x');
+    $disk->put('constitution/new.png', 'x');
+    touch($disk->path('constitution/old.png'), time() - 2 * 86400);
+    $page = ConstitutionPage::factory()->create();
+
+    $this->actingAs($admin, 'sanctum')->putJson("/api/constitution-pages/{$page->id}", ['title' => 'নতুন'])->assertOk();
+
+    $disk->assertMissing('constitution/old.png');
+    $disk->assertExists('constitution/new.png');
+});

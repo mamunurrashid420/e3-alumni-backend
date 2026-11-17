@@ -40,21 +40,51 @@ class ConstitutionImageStore
     }
 
     /**
-     * Delete photos no page content refers to; returns how many were removed.
+     * The `constitution/<name>` paths of photos used in a content string.
+     *
+     * @return list<string>
      */
-    public function deleteUnreferenced(): int
+    public function pathsIn(?string $html): array
+    {
+        preg_match_all('#constitution/[A-Za-z0-9]+\.(?:jpe?g|png|webp)#', (string) $html, $matches);
+
+        return array_values(array_unique($matches[0]));
+    }
+
+    /**
+     * Delete the given photos unless some page still refers to them; returns how many were removed.
+     *
+     * @param  list<string>  $paths
+     */
+    public function deleteIfUnreferenced(array $paths): int
     {
         $disk = Storage::disk('public');
-        $content = ConstitutionPage::query()->pluck('content')->implode("\n");
+        $content = ConstitutionPage::query()->pluck('content')->implode('
+');
         $deleted = 0;
 
-        foreach ($disk->files(self::DIRECTORY) as $path) {
-            if (! str_contains($content, $path)) {
+        foreach (array_unique($paths) as $path) {
+            if (! str_contains($content, $path) && $disk->exists($path)) {
                 $disk->delete($path);
                 $deleted++;
             }
         }
 
         return $deleted;
+    }
+
+    /**
+     * Delete unreferenced photos untouched for longer than the threshold (abandoned uploads).
+     */
+    public function deleteStaleUnreferenced(int $olderThanSeconds = 86400): int
+    {
+        $disk = Storage::disk('public');
+        $cutoff = time() - $olderThanSeconds;
+        $stale = array_filter(
+            $disk->files(self::DIRECTORY),
+            fn (string $path): bool => $disk->lastModified($path) < $cutoff,
+        );
+
+        return $this->deleteIfUnreferenced(array_values($stale));
     }
 }

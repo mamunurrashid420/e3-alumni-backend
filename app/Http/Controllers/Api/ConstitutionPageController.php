@@ -66,8 +66,13 @@ class ConstitutionPageController extends Controller
             $data['sort_order'] = $this->nextSortOrder($data['parent_id']);
         }
 
+        $images = app(ConstitutionImageStore::class);
+        $oldPaths = $images->pathsIn($constitutionPage->content);
+
         $constitutionPage->update($data);
-        app(ConstitutionImageStore::class)->deleteUnreferenced();
+
+        $images->deleteIfUnreferenced($oldPaths);
+        $images->deleteStaleUnreferenced();
 
         return response()->json([
             'data' => new ConstitutionPageResource($constitutionPage->fresh()),
@@ -83,8 +88,17 @@ class ConstitutionPageController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
+        $images = app(ConstitutionImageStore::class);
+        $paths = $images->pathsIn($constitutionPage->content);
+
+        foreach ($constitutionPage->children as $child) {
+            $paths = array_merge($paths, $images->pathsIn($child->content));
+        }
+
         $constitutionPage->delete();
-        app(ConstitutionImageStore::class)->deleteUnreferenced();
+
+        $images->deleteIfUnreferenced($paths);
+        $images->deleteStaleUnreferenced();
 
         return response()->json(null, 204);
     }
