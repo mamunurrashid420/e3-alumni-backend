@@ -20,7 +20,7 @@ class MessageHtmlSanitizer
      *
      * @var list<string>
      */
-    private const UNWRAPPED_ELEMENTS = [
+    public const UNWRAPPED_ELEMENTS = [
         'span', 'font', 'div', 'section', 'article', 'header', 'footer', 'main', 'small', 'big',
         'sup', 'sub', 'mark', 's', 'strike', 'del', 'ins', 'code', 'pre', 'h1', 'h4', 'h5', 'h6',
         'center', 'label', 'abbr', 'cite', 'q', 'dl', 'dt', 'dd',
