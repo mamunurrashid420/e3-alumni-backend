@@ -128,3 +128,60 @@ it('forbids members from writing pages', function () {
     $this->actingAs($member, 'sanctum')->putJson("/api/constitution-pages/{$page->id}", ['title' => 'y'])->assertForbidden();
     $this->actingAs($member, 'sanctum')->deleteJson("/api/constitution-pages/{$page->id}")->assertForbidden();
 });
+
+it('reorders subpages of one parent', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $parent = ConstitutionPage::factory()->create();
+    $a = ConstitutionPage::factory()->childOf($parent)->create(['sort_order' => 1]);
+    $b = ConstitutionPage::factory()->childOf($parent)->create(['sort_order' => 2]);
+    $c = ConstitutionPage::factory()->childOf($parent)->create(['sort_order' => 3]);
+
+    $this->actingAs($admin, 'sanctum')->postJson('/api/constitution-pages/reorder', [
+        'parent_id' => $parent->id, 'ids' => [$c->id, $a->id, $b->id],
+    ])->assertOk()
+        ->assertJsonPath('data.0.children.0.id', $c->id)
+        ->assertJsonPath('data.0.children.2.id', $b->id);
+
+    expect($c->fresh()->sort_order)->toBe(1)
+        ->and($a->fresh()->sort_order)->toBe(2)
+        ->and($b->fresh()->sort_order)->toBe(3);
+});
+
+it('reorders top-level pages', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $a = ConstitutionPage::factory()->create(['sort_order' => 1]);
+    $b = ConstitutionPage::factory()->create(['sort_order' => 2]);
+
+    $this->actingAs($admin, 'sanctum')->postJson('/api/constitution-pages/reorder', [
+        'parent_id' => null, 'ids' => [$b->id, $a->id],
+    ])->assertOk()->assertJsonPath('data.0.id', $b->id);
+});
+
+it('rejects a list that is not exactly the siblings', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $parent = ConstitutionPage::factory()->create();
+    $other = ConstitutionPage::factory()->create();
+    $a = ConstitutionPage::factory()->childOf($parent)->create();
+    $b = ConstitutionPage::factory()->childOf($parent)->create();
+    $foreign = ConstitutionPage::factory()->childOf($other)->create();
+
+    $this->actingAs($admin, 'sanctum')->postJson('/api/constitution-pages/reorder', ['parent_id' => $parent->id, 'ids' => [$a->id]])
+        ->assertUnprocessable()->assertJsonValidationErrors('ids');
+    $this->actingAs($admin, 'sanctum')->postJson('/api/constitution-pages/reorder', ['parent_id' => $parent->id, 'ids' => [$a->id, $foreign->id]])
+        ->assertUnprocessable()->assertJsonValidationErrors('ids');
+    $this->actingAs($admin, 'sanctum')->postJson('/api/constitution-pages/reorder', ['parent_id' => $parent->id, 'ids' => [$a->id, $b->id, $foreign->id]])
+        ->assertUnprocessable()->assertJsonValidationErrors('ids');
+});
+
+it('rejects a malformed parent_id with 422', function () {
+    $admin = User::factory()->superAdmin()->create();
+
+    $this->actingAs($admin, 'sanctum')->postJson('/api/constitution-pages/reorder', ['parent_id' => 'abc', 'ids' => [1]])
+        ->assertUnprocessable()->assertJsonValidationErrors('parent_id');
+});
+
+it('forbids members from reordering pages', function () {
+    $member = User::factory()->create();
+
+    $this->actingAs($member, 'sanctum')->postJson('/api/constitution-pages/reorder', ['parent_id' => null, 'ids' => []])->assertForbidden();
+});

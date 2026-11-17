@@ -272,6 +272,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/programs/{program}', [ProgramController::class, 'destroy']);
 
         // Constitution pages (super admin only)
+        Route::post('/constitution-pages/reorder', [ConstitutionPageController::class, 'reorder']);
         Route::post('/constitution-pages', [ConstitutionPageController::class, 'store']);
         Route::match(['put', 'post'], '/constitution-pages/{constitutionPage}', [ConstitutionPageController::class, 'update']);
         Route::delete('/constitution-pages/{constitutionPage}', [ConstitutionPageController::class, 'destroy']);
