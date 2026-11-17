@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BatchRepresentativeController;
 use App\Http\Controllers\Api\CertificateSignatoryController;
 use App\Http\Controllers\Api\CommitteeTermController;
+use App\Http\Controllers\Api\ConstitutionPageController;
 use App\Http\Controllers\Api\ConveningCommitteeMemberController;
 use App\Http\Controllers\Api\DownloadController;
 use App\Http\Controllers\Api\EventController;
@@ -104,6 +105,9 @@ Route::get('/homepage', [HomepageController::class, 'index'])->middleware(Option
 
 // Homepage program cards (public: visible only; with auth super_admin sees all)
 Route::get('/programs', [ProgramController::class, 'index'])->middleware(OptionalSanctumAuth::class);
+
+// Constitution pages tree (public: visible only; with auth super_admin sees all)
+Route::get('/constitution-pages', [ConstitutionPageController::class, 'index'])->middleware(OptionalSanctumAuth::class);
 
 // Site settings (public read)
 Route::get('/site-settings', [SiteSettingController::class, 'show']);
