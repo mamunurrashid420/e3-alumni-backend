@@ -66,13 +66,11 @@ class ConstitutionPageController extends Controller
             $data['sort_order'] = $this->nextSortOrder($data['parent_id']);
         }
 
-        $images = app(ConstitutionImageStore::class);
-        $oldPaths = $images->pathsIn($constitutionPage->content);
+        $oldPaths = app(ConstitutionImageStore::class)->pathsIn($constitutionPage->content);
 
         $constitutionPage->update($data);
 
-        $images->deleteIfUnreferenced($oldPaths);
-        $images->deleteStaleUnreferenced();
+        $this->cleanUpImages($oldPaths);
 
         return response()->json([
             'data' => new ConstitutionPageResource($constitutionPage->fresh()),
@@ -97,8 +95,7 @@ class ConstitutionPageController extends Controller
 
         $constitutionPage->delete();
 
-        $images->deleteIfUnreferenced($paths);
-        $images->deleteStaleUnreferenced();
+        $this->cleanUpImages($paths);
 
         return response()->json(null, 204);
     }
@@ -133,6 +130,22 @@ class ConstitutionPageController extends Controller
         }
 
         return response()->json(['data' => $images->store($request->file('image'))], 201);
+    }
+
+    /**
+     * Remove photos left unused by a change; a failure is reported but never fails the request.
+     *
+     * @param  list<string>  $candidates
+     */
+    private function cleanUpImages(array $candidates): void
+    {
+        try {
+            $images = app(ConstitutionImageStore::class);
+            $images->deleteIfUnreferenced($candidates);
+            $images->deleteStaleUnreferenced();
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /**

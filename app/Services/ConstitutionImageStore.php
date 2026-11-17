@@ -82,7 +82,13 @@ class ConstitutionImageStore
         $cutoff = time() - $olderThanSeconds;
         $stale = array_filter(
             $disk->files(self::DIRECTORY),
-            fn (string $path): bool => $disk->lastModified($path) < $cutoff,
+            function (string $path) use ($disk, $cutoff): bool {
+                try {
+                    return $disk->lastModified($path) < $cutoff;
+                } catch (\Throwable) {
+                    return false;
+                }
+            },
         );
 
         return $this->deleteIfUnreferenced(array_values($stale));

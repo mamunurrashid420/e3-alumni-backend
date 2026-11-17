@@ -96,3 +96,33 @@ it('sweeps unreferenced uploads older than a day', function () {
     $disk->assertMissing('constitution/old.png');
     $disk->assertExists('constitution/new.png');
 });
+
+it('keeps a stale photo that a page still uses', function () {
+    Storage::fake('public');
+    $admin = User::factory()->superAdmin()->create();
+    $disk = Storage::disk('public');
+    $disk->put('constitution/used.png', 'x');
+    touch($disk->path('constitution/used.png'), time() - 2 * 86400);
+    ConstitutionPage::factory()->create([
+        'content' => '<figure data-size="full"><img src="'.$disk->url('constitution/used.png').'"></figure>',
+    ]);
+    $page = ConstitutionPage::factory()->create();
+
+    $this->actingAs($admin, 'sanctum')->putJson("/api/constitution-pages/{$page->id}", ['title' => 'নতুন'])->assertOk();
+
+    $disk->assertExists('constitution/used.png');
+});
+
+it('still saves the page when photo cleanup fails', function () {
+    Storage::fake('public');
+    $admin = User::factory()->superAdmin()->create();
+    $page = ConstitutionPage::factory()->create();
+    $store = Mockery::mock(ConstitutionImageStore::class)->makePartial();
+    $store->shouldReceive('deleteStaleUnreferenced')->andThrow(new RuntimeException('disk down'));
+    app()->instance(ConstitutionImageStore::class, $store);
+
+    $this->actingAs($admin, 'sanctum')->putJson("/api/constitution-pages/{$page->id}", ['title' => 'নতুন'])
+        ->assertOk();
+
+    expect($page->fresh()->title)->toBe('নতুন');
+});
