@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\ReorderConstitutionPagesRequest;
 use App\Http\Requests\Api\StoreConstitutionPageRequest;
 use App\Http\Requests\Api\UpdateConstitutionPageRequest;
+use App\Http\Requests\Api\UploadConstitutionImageRequest;
 use App\Http\Resources\Api\ConstitutionPageResource;
 use App\Models\ConstitutionPage;
 use App\Services\ConstitutionHtmlSanitizer;
+use App\Services\ConstitutionImageStore;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
@@ -65,6 +67,7 @@ class ConstitutionPageController extends Controller
         }
 
         $constitutionPage->update($data);
+        app(ConstitutionImageStore::class)->deleteUnreferenced();
 
         return response()->json([
             'data' => new ConstitutionPageResource($constitutionPage->fresh()),
@@ -81,6 +84,7 @@ class ConstitutionPageController extends Controller
         }
 
         $constitutionPage->delete();
+        app(ConstitutionImageStore::class)->deleteUnreferenced();
 
         return response()->json(null, 204);
     }
@@ -103,6 +107,18 @@ class ConstitutionPageController extends Controller
         return response()->json([
             'data' => ConstitutionPageResource::collection($this->tree(true)),
         ]);
+    }
+
+    /**
+     * Upload a photo for use inside page content (super admin only).
+     */
+    public function uploadImage(UploadConstitutionImageRequest $request, ConstitutionImageStore $images): JsonResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        return response()->json(['data' => $images->store($request->file('image'))], 201);
     }
 
     /**

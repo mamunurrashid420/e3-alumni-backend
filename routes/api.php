@@ -273,6 +273,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Constitution pages (super admin only)
         Route::post('/constitution-pages/reorder', [ConstitutionPageController::class, 'reorder']);
+        Route::post('/constitution-pages/images', [ConstitutionPageController::class, 'uploadImage']);
         Route::post('/constitution-pages', [ConstitutionPageController::class, 'store']);
         Route::match(['put', 'post'], '/constitution-pages/{constitutionPage}', [ConstitutionPageController::class, 'update']);
         Route::delete('/constitution-pages/{constitutionPage}', [ConstitutionPageController::class, 'destroy']);

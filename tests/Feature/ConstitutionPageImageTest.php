@@ -1,0 +1,70 @@
+<?php
+
+use App\Models\ConstitutionPage;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+
+uses(RefreshDatabase::class);
+
+it('uploads a photo and returns its url and size', function () {
+    Storage::fake('public');
+    $admin = User::factory()->superAdmin()->create();
+
+    $res = $this->actingAs($admin, 'sanctum')->post('/api/constitution-pages/images',
+        ['image' => UploadedFile::fake()->image('a.png', 40, 30)], ['Accept' => 'application/json'])
+        ->assertCreated()->assertJsonPath('data.width', 40)->assertJsonPath('data.height', 30);
+
+    expect($res->json('data.url'))->toContain('/constitution/');
+    expect(Storage::disk('public')->files('constitution'))->toHaveCount(1);
+    expect(basename($res->json('data.url')))->toMatch('/^[A-Za-z0-9]{32}\.png$/');
+});
+
+it('rejects non-images and files over 5 MB', function () {
+    Storage::fake('public');
+    $admin = User::factory()->superAdmin()->create();
+
+    $this->actingAs($admin, 'sanctum')->post('/api/constitution-pages/images',
+        ['image' => UploadedFile::fake()->create('a.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])
+        ->assertUnprocessable()->assertJsonValidationErrors('image');
+
+    $this->actingAs($admin, 'sanctum')->post('/api/constitution-pages/images',
+        ['image' => UploadedFile::fake()->image('big.png')->size(6000)], ['Accept' => 'application/json'])
+        ->assertUnprocessable()->assertJsonValidationErrors('image');
+
+    expect(Storage::disk('public')->files('constitution'))->toBeEmpty();
+});
+
+it('removes photos of deleted subpages but keeps shared ones', function () {
+    Storage::fake('public');
+    $admin = User::factory()->superAdmin()->create();
+    $disk = Storage::disk('public');
+    $disk->put('constitution/only.webp', 'x');
+    $disk->put('constitution/shared.webp', 'x');
+    $fig = fn (string $f) => '<figure data-size="full"><img src="'.$disk->url("constitution/{$f}").'"></figure>';
+
+    $parent = ConstitutionPage::factory()->create();
+    ConstitutionPage::factory()->childOf($parent)->create(['content' => $fig('only.webp').$fig('shared.webp')]);
+    ConstitutionPage::factory()->create(['content' => $fig('shared.webp')]);
+
+    $this->actingAs($admin, 'sanctum')->deleteJson("/api/constitution-pages/{$parent->id}")->assertNoContent();
+
+    $disk->assertMissing('constitution/only.webp');
+    $disk->assertExists('constitution/shared.webp');
+});
+
+it('removes a photo taken out of a page on update', function () {
+    Storage::fake('public');
+    $admin = User::factory()->superAdmin()->create();
+    $disk = Storage::disk('public');
+    $disk->put('constitution/gone.jpg', 'x');
+    $page = ConstitutionPage::factory()->create([
+        'content' => '<figure data-size="full"><img src="'.$disk->url('constitution/gone.jpg').'"></figure>',
+    ]);
+
+    $this->actingAs($admin, 'sanctum')->putJson("/api/constitution-pages/{$page->id}", ['content' => '<p>লেখা</p>'])
+        ->assertOk();
+
+    $disk->assertMissing('constitution/gone.jpg');
+});
