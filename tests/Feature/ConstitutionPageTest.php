@@ -38,3 +38,93 @@ it('shows hidden pages to a super admin', function () {
 
     $this->actingAs($admin, 'sanctum')->getJson('/api/constitution-pages')->assertJsonCount(1, 'data');
 });
+
+it('creates pages and subpages at the end of their level', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $parent = ConstitutionPage::factory()->create(['sort_order' => 1]);
+
+    $this->actingAs($admin, 'sanctum')->postJson('/api/constitution-pages', [
+        'title' => 'অনুচ্ছেদ ১', 'slug' => 'article-1', 'parent_id' => $parent->id,
+        'content' => '<p onclick="x()">লেখা</p>',
+    ])->assertCreated()
+        ->assertJsonPath('data.parent_id', $parent->id)
+        ->assertJsonPath('data.sort_order', 1)
+        ->assertJsonPath('data.content', '<p>লেখা</p>')
+        ->assertJsonPath('data.is_hidden', false);
+});
+
+it('rejects bad slugs', function (string $slug) {
+    $admin = User::factory()->superAdmin()->create();
+    $this->actingAs($admin, 'sanctum')->postJson('/api/constitution-pages', ['title' => 'x', 'slug' => $slug])
+        ->assertUnprocessable()->assertJsonValidationErrors('slug');
+})->with(['অনুচ্ছেদ', 'Article-1', 'article 1', 'article-', '-a', 'a--b']);
+
+it('requires slugs to be unique among siblings only', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $a = ConstitutionPage::factory()->create(['slug' => 'intro']);
+    $b = ConstitutionPage::factory()->create(['slug' => 'other']);
+    ConstitutionPage::factory()->childOf($a)->create(['slug' => 'one']);
+
+    $this->actingAs($admin, 'sanctum')->postJson('/api/constitution-pages', ['title' => 'x', 'slug' => 'intro'])
+        ->assertJsonValidationErrors('slug');
+    $this->actingAs($admin, 'sanctum')->postJson('/api/constitution-pages', ['title' => 'x', 'slug' => 'one', 'parent_id' => $a->id])
+        ->assertJsonValidationErrors('slug');
+    $this->actingAs($admin, 'sanctum')->postJson('/api/constitution-pages', ['title' => 'x', 'slug' => 'one', 'parent_id' => $b->id])
+        ->assertCreated();
+});
+
+it('allows only two levels', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $top = ConstitutionPage::factory()->create();
+    $child = ConstitutionPage::factory()->childOf($top)->create();
+    $other = ConstitutionPage::factory()->create();
+
+    $this->actingAs($admin, 'sanctum')->postJson('/api/constitution-pages', ['title' => 'x', 'slug' => 'x', 'parent_id' => $child->id])
+        ->assertJsonValidationErrors('parent_id');
+    $this->actingAs($admin, 'sanctum')->putJson("/api/constitution-pages/{$top->id}", ['parent_id' => $other->id])
+        ->assertJsonValidationErrors('parent_id');
+    $this->actingAs($admin, 'sanctum')->putJson("/api/constitution-pages/{$other->id}", ['parent_id' => $other->id])
+        ->assertJsonValidationErrors('parent_id');
+});
+
+it('updates a page and keeps its own slug valid', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $page = ConstitutionPage::factory()->create(['slug' => 'intro', 'sort_order' => 4]);
+
+    $this->actingAs($admin, 'sanctum')->putJson("/api/constitution-pages/{$page->id}", ['slug' => 'intro', 'title' => 'New', 'is_hidden' => true])
+        ->assertOk()
+        ->assertJsonPath('data.title', 'New')
+        ->assertJsonPath('data.is_hidden', true)
+        ->assertJsonPath('data.sort_order', 4);
+});
+
+it('moves a page to the end of its new parent', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $parent = ConstitutionPage::factory()->create();
+    ConstitutionPage::factory()->childOf($parent)->create(['sort_order' => 1]);
+    ConstitutionPage::factory()->childOf($parent)->create(['sort_order' => 2]);
+    $page = ConstitutionPage::factory()->create();
+
+    $this->actingAs($admin, 'sanctum')->postJson("/api/constitution-pages/{$page->id}", ['parent_id' => $parent->id])
+        ->assertOk()
+        ->assertJsonPath('data.parent_id', $parent->id)
+        ->assertJsonPath('data.sort_order', 3);
+});
+
+it('deletes a page with its subpages', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $top = ConstitutionPage::factory()->create();
+    ConstitutionPage::factory()->childOf($top)->count(2)->create();
+
+    $this->actingAs($admin, 'sanctum')->deleteJson("/api/constitution-pages/{$top->id}")->assertNoContent();
+    expect(ConstitutionPage::count())->toBe(0);
+});
+
+it('forbids members from writing pages', function () {
+    $member = User::factory()->create();
+    $page = ConstitutionPage::factory()->create();
+
+    $this->actingAs($member, 'sanctum')->postJson('/api/constitution-pages', ['title' => 'x', 'slug' => 'x'])->assertForbidden();
+    $this->actingAs($member, 'sanctum')->putJson("/api/constitution-pages/{$page->id}", ['title' => 'y'])->assertForbidden();
+    $this->actingAs($member, 'sanctum')->deleteJson("/api/constitution-pages/{$page->id}")->assertForbidden();
+});

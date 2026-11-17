@@ -271,6 +271,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::match(['put', 'post'], '/programs/{program}', [ProgramController::class, 'update']);
         Route::delete('/programs/{program}', [ProgramController::class, 'destroy']);
 
+        // Constitution pages (super admin only)
+        Route::post('/constitution-pages', [ConstitutionPageController::class, 'store']);
+        Route::match(['put', 'post'], '/constitution-pages/{constitutionPage}', [ConstitutionPageController::class, 'update']);
+        Route::delete('/constitution-pages/{constitutionPage}', [ConstitutionPageController::class, 'destroy']);
+
         // Site settings (super admin only; GET /site-settings is public)
         Route::match(['put', 'post'], '/site-settings', [SiteSettingController::class, 'update']);
         Route::get('/site-settings/changes', [SiteSettingController::class, 'changes']);
