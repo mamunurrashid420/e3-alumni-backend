@@ -71,12 +71,17 @@ class ConstitutionHtmlSanitizer
                 return '';
             }
 
-            return str_starts_with(html_entity_decode($src[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'), $mediaPrefix) ? $match[0] : '';
+            $value = html_entity_decode($src[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            if (! str_starts_with($value, $mediaPrefix)) {
+                return '';
+            }
+
+            return preg_match('/^[A-Za-z0-9]+\.(jpe?g|png|webp)$/', substr($value, strlen($mediaPrefix))) === 1 ? $match[0] : '';
         }, $clean) ?? '';
 
         $clean = preg_replace_callback(
-            '/ (data-align|data-indent|data-hanging|data-size)="([^"]*)"/',
-            fn (array $match): string => in_array($match[2], self::ATTRIBUTE_VALUES[$match[1]], true) ? $match[0] : '',
+            '/ (data-align|data-indent|data-hanging|data-size)(?:="([^"]*)")?(?=[\s\/>])/',
+            fn (array $match): string => in_array($match[2] ?? '', self::ATTRIBUTE_VALUES[$match[1]], true) ? $match[0] : '',
             $clean
         ) ?? '';
 

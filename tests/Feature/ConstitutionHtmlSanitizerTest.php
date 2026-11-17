@@ -61,3 +61,22 @@ it('returns null for empty content but keeps an image-only page', function () {
         ->and(ConstitutionHtmlSanitizer::clean('<figure data-size="full"><img src="'.$src.'"></figure>'))->not->toBeNull()
         ->and(ConstitutionHtmlSanitizer::clean('<table><tbody><tr><td> </td></tr></tbody></table>'))->not->toBeNull();
 });
+
+it('drops valueless and empty layout attributes', function () {
+    expect(ConstitutionHtmlSanitizer::clean('<p data-align=center data-hanging>x</p>'))->toBe('<p data-align="center">x</p>')
+        ->and(ConstitutionHtmlSanitizer::clean('<p data-hanging="">x</p>'))->toBe('<p>x</p>')
+        ->and(ConstitutionHtmlSanitizer::clean('<p data-align>x</p>'))->toBe('<p>x</p>')
+        ->and(ConstitutionHtmlSanitizer::clean('<figure data-size><figcaption>c</figcaption></figure>'))
+        ->toBe('<figure><figcaption>c</figcaption></figure>');
+});
+
+it('only keeps images that are plain files directly in the constitution folder', function () {
+    $prefix = Storage::disk('public')->url('constitution/');
+    $good = $prefix.str_repeat('aB3', 10).'xy.webp';
+
+    foreach (['../../api/user', '%2e%2e/%2e%2e/x', 'a.webp?x=1', 'sub/a.webp', 'a.webp#f', 'a.gif'] as $bad) {
+        expect(ConstitutionHtmlSanitizer::clean('<img src="'.$prefix.$bad.'">'))->toBeNull();
+    }
+
+    expect(ConstitutionHtmlSanitizer::clean('<img src="'.$good.'">'))->toBe('<img src="'.$good.'" />');
+});
