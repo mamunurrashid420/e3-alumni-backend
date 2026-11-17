@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Api;
 
+use App\Services\ConstitutionHtmlSanitizer;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -19,7 +20,7 @@ class ConstitutionPageResource extends JsonResource
             'parent_id' => $this->parent_id,
             'title' => $this->title,
             'slug' => $this->slug,
-            'content' => $this->content,
+            'content' => ConstitutionHtmlSanitizer::pointImagesAtCurrentUrl((string) $this->content),
             'sort_order' => $this->sort_order,
             'is_hidden' => $this->is_hidden,
             'children' => self::collection($this->whenLoaded('children')),

@@ -15,6 +15,8 @@ class ConstitutionImageStore
      * Save an uploaded photo under a random name the sanitizer accepts.
      *
      * @return array{url: string, width: int, height: int}
+     *
+     * @throws \RuntimeException when the disk does not write the file (the public disk reports failures instead of throwing).
      */
     public function store(UploadedFile $file): array
     {
@@ -30,6 +32,10 @@ class ConstitutionImageStore
             Str::random(32).'.'.$extension,
         );
 
+        if ($path === false) {
+            throw new \RuntimeException('Could not save the photo.');
+        }
+
         [$width, $height] = getimagesize($file->getRealPath()) ?: [0, 0];
 
         return [
@@ -43,6 +49,8 @@ class ConstitutionImageStore
      * Copy a local image file onto the public disk under a random name the sanitizer accepts.
      *
      * @return string The disk path, e.g. `constitution/<name>.png`.
+     *
+     * @throws \RuntimeException when the disk does not write the file.
      */
     public function storeFromPath(string $absolutePath): string
     {
@@ -52,7 +60,9 @@ class ConstitutionImageStore
 
         $stream = fopen($absolutePath, 'rb');
         try {
-            Storage::disk('public')->put($path, $stream);
+            if (! Storage::disk('public')->put($path, $stream)) {
+                throw new \RuntimeException("Could not save the photo: {$path}");
+            }
         } finally {
             fclose($stream);
         }

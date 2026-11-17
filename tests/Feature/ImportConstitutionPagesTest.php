@@ -91,3 +91,13 @@ it('rolls back when an image is missing', function () {
     expect(ConstitutionPage::count())->toBe(0);
     expect(Storage::disk('public')->files('constitution'))->toBeEmpty();
 });
+
+it('rolls back when a photo cannot be written', function () {
+    failPublicDiskWrites();
+    $dir = makeImportFixture();
+
+    $this->artisan('constitution:import', ['path' => $dir])->assertFailed();
+
+    expect(ConstitutionPage::count())->toBe(0);
+    expect(Storage::disk('public')->files('constitution'))->toBeEmpty();
+});

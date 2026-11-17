@@ -127,3 +127,42 @@ it('still saves the page when photo cleanup fails', function () {
 
     expect($page->fresh()->title)->toBe('নতুন');
 });
+
+it('keeps a photo when its page is saved after the app url changed', function () {
+    Storage::fake('public', ['url' => 'https://new.example/storage']);
+    $admin = User::factory()->superAdmin()->create();
+    $disk = Storage::disk('public');
+    $disk->put('constitution/kept.png', 'x');
+    $oldContent = '<figure data-size="full"><img src="http://old.example/storage/constitution/kept.png"></figure>';
+    $page = ConstitutionPage::factory()->create(['content' => $oldContent]);
+
+    $this->actingAs($admin, 'sanctum')->putJson("/api/constitution-pages/{$page->id}", ['content' => $oldContent])
+        ->assertOk()
+        ->assertJsonPath('data.content', '<figure data-size="full"><img src="https://new.example/storage/constitution/kept.png" /></figure>');
+
+    $disk->assertExists('constitution/kept.png');
+    expect($page->fresh()->content)->toContain('https://new.example/storage/constitution/kept.png');
+});
+
+it('serves photos stored under an old app url at the current one', function () {
+    Storage::fake('public', ['url' => 'https://new.example/storage']);
+    ConstitutionPage::factory()->create([
+        'content' => '<figure data-size="full"><img src="http://old.example/storage/constitution/kept.png" /></figure>',
+        'is_hidden' => false,
+    ]);
+
+    $this->getJson('/api/constitution-pages')
+        ->assertOk()
+        ->assertJsonPath('data.0.content', '<figure data-size="full"><img src="https://new.example/storage/constitution/kept.png" /></figure>');
+});
+
+it('fails the upload when the photo cannot be written', function () {
+    failPublicDiskWrites();
+    $admin = User::factory()->superAdmin()->create();
+
+    $this->actingAs($admin, 'sanctum')->post('/api/constitution-pages/images',
+        ['image' => UploadedFile::fake()->image('a.png', 40, 30)], ['Accept' => 'application/json'])
+        ->assertServerError();
+
+    expect(Storage::disk('public')->files('constitution'))->toBeEmpty();
+});

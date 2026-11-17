@@ -65,19 +65,7 @@ class ConstitutionHtmlSanitizer
 
         $clean = trim((new HtmlSanitizer($config))->sanitize($html));
 
-        $mediaPrefix = Storage::disk('public')->url('constitution/');
-        $clean = preg_replace_callback('/<img\b[^>]*>/i', function (array $match) use ($mediaPrefix): string {
-            if (preg_match('/\ssrc="([^"]*)"/', $match[0], $src) !== 1) {
-                return '';
-            }
-
-            $value = html_entity_decode($src[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            if (! str_starts_with($value, $mediaPrefix)) {
-                return '';
-            }
-
-            return preg_match('/^[A-Za-z0-9]+\.(jpe?g|png|webp)$/', substr($value, strlen($mediaPrefix))) === 1 ? $match[0] : '';
-        }, $clean) ?? '';
+        $clean = self::pointImagesAtCurrentUrl($clean);
 
         $clean = preg_replace_callback(
             '/ (data-align|data-indent|data-hanging|data-size)(?:="([^"]*)")?(?=[\s\/>])/',
@@ -94,5 +82,38 @@ class ConstitutionHtmlSanitizer
         }
 
         return $clean;
+    }
+
+    /**
+     * Keeps only photos stored directly in our constitution folder and points each at the current public URL.
+     *
+     * A src is matched by its path, not its host, so content saved under an earlier APP_URL (another domain,
+     * http instead of https) keeps its photos; every kept src is rewritten to the current disk URL, so the
+     * output never points anywhere else. Any other image is removed.
+     */
+    public static function pointImagesAtCurrentUrl(string $html): string
+    {
+        $mediaPrefix = Storage::disk('public')->url('constitution/');
+        $prefixPath = (string) parse_url($mediaPrefix, PHP_URL_PATH);
+
+        return preg_replace_callback('/<img\b[^>]*>/i', function (array $match) use ($mediaPrefix, $prefixPath): string {
+            if (preg_match('/\ssrc="([^"]*)"/', $match[0], $src) !== 1) {
+                return '';
+            }
+
+            $value = html_entity_decode($src[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            if (preg_match('#^(?:https?://[^/?\#]+)?(/[^?\#]*)\z#i', $value, $url) !== 1 || ! str_starts_with($url[1], $prefixPath)) {
+                return '';
+            }
+
+            $name = substr($url[1], strlen($prefixPath));
+            if (preg_match('/^[A-Za-z0-9]+\.(jpe?g|png|webp)\z/', $name) !== 1) {
+                return '';
+            }
+
+            $current = ' src="'.htmlspecialchars($mediaPrefix.$name, ENT_QUOTES | ENT_HTML5, 'UTF-8').'"';
+
+            return preg_replace_callback('/\ssrc="[^"]*"/', fn (): string => $current, $match[0], 1) ?? '';
+        }, $html) ?? '';
     }
 }

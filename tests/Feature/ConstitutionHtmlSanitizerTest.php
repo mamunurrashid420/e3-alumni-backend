@@ -80,3 +80,31 @@ it('only keeps images that are plain files directly in the constitution folder',
 
     expect(ConstitutionHtmlSanitizer::clean('<img src="'.$good.'">'))->toBe('<img src="'.$good.'" />');
 });
+
+it('keeps photos stored under an old app url and points them at the current one', function () {
+    Storage::fake('public', ['url' => 'https://new.example/storage']);
+    $name = str_repeat('aB3', 10).'xy.webp';
+    $current = 'https://new.example/storage/constitution/'.$name;
+
+    foreach (['http://old.example/storage/constitution/'.$name, 'https://new.example/storage/constitution/'.$name, '/storage/constitution/'.$name] as $src) {
+        expect(ConstitutionHtmlSanitizer::clean('<figure data-size="full"><img src="'.$src.'" alt="ছবি"></figure>'))
+            ->toBe('<figure data-size="full"><img src="'.$current.'" alt="ছবি" /></figure>');
+    }
+});
+
+it('still drops photos outside the constitution folder whatever the host', function () {
+    Storage::fake('public', ['url' => 'https://new.example/storage']);
+
+    foreach ([
+        'http://old.example/storage/other/a.webp',
+        'http://old.example/evil/storage/constitution/a.webp',
+        'http://old.example/storage/constitution/../a.webp',
+        'http://old.example/storage/constitution/sub/a.webp',
+        'http://old.example/storage/constitution/a.webp?x=1',
+        'http://old.example/storage/constitution/a.gif',
+        '//evil.test/storage/constitution/a.webp',
+        'storage/constitution/a.webp',
+    ] as $bad) {
+        expect(ConstitutionHtmlSanitizer::clean('<img src="'.$bad.'">'))->toBeNull();
+    }
+});
