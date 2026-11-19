@@ -2,12 +2,14 @@
 
 namespace Database\Factories;
 
+use App\Enums\EventFeeType;
+use App\Enums\EventKind;
 use App\Enums\EventStatus;
 use App\Models\Event;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Event>
+ * @extends Factory<Event>
  */
 class EventFactory extends Factory
 {
@@ -33,8 +35,34 @@ class EventFactory extends Factory
             'registration_opens_at' => $regOpensAt,
             'registration_closes_at' => $regClosesAt,
             'status' => EventStatus::Open,
+            'kind' => EventKind::OtherGathering,
             'cover_photo' => null,
         ];
+    }
+
+    /**
+     * Set the Member and Guest amounts and add extra rows (name => amount) after them.
+     *
+     * @param  array<string, float|int>  $extras
+     */
+    public function withFees(float $member = 500, float $guest = 1000, array $extras = []): static
+    {
+        return $this->afterCreating(function (Event $event) use ($member, $guest, $extras): void {
+            $event->fees()->where('type', EventFeeType::Member)->update(['amount' => $member]);
+            $event->fees()->where('type', EventFeeType::Guest)->update(['amount' => $guest]);
+
+            $sortOrder = 2;
+            foreach ($extras as $name => $amount) {
+                $event->fees()->create([
+                    'type' => EventFeeType::Extra,
+                    'name' => $name,
+                    'amount' => $amount,
+                    'sort_order' => $sortOrder++,
+                ]);
+            }
+
+            $event->unsetRelation('fees');
+        });
     }
 
     public function draft(): static

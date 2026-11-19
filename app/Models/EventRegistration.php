@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class EventRegistration extends Model
 {
@@ -16,9 +17,14 @@ class EventRegistration extends Model
         'event_id',
         'user_id',
         'name',
+        'father_name',
+        'gender',
         'phone',
         'address',
         'ssc_jsc',
+        'occupation',
+        'team_name',
+        'team_member_count',
         'registered_at',
         'notes',
         'guest_count',
@@ -48,6 +54,14 @@ class EventRegistration extends Model
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class);
+    }
+
+    /**
+     * Get the fee lines (price snapshot) of the registration.
+     */
+    public function feeLines(): HasMany
+    {
+        return $this->hasMany(EventRegistrationFee::class)->orderBy('id');
     }
 
     /**

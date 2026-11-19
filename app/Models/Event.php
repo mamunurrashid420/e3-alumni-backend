@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\EventFeeType;
+use App\Enums\EventKind;
 use App\Enums\EventStatus;
+use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -10,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Event extends Model
 {
-    /** @use HasFactory<\Database\Factories\EventFactory> */
+    /** @use HasFactory<EventFactory> */
     use HasFactory;
 
     /**
@@ -19,6 +22,31 @@ class Event extends Model
      * @var string
      */
     protected $table = 'events';
+
+    /**
+     * Relations always loaded: every event screen needs its fee list.
+     *
+     * @var list<string>
+     */
+    protected $with = ['fees'];
+
+    /**
+     * Give every new event its mandatory Member and Guest fee rows.
+     */
+    protected static function booted(): void
+    {
+        static::created(function (Event $event): void {
+            if ($event->fees()->exists()) {
+                return;
+            }
+
+            $event->fees()->createMany([
+                ['type' => EventFeeType::Member, 'name' => 'Member', 'amount' => 0, 'sort_order' => 0],
+                ['type' => EventFeeType::Guest, 'name' => 'Guest', 'amount' => 0, 'sort_order' => 1],
+            ]);
+            $event->unsetRelation('fees');
+        });
+    }
 
     /**
      * Get the attributes that are mass assignable.
@@ -34,6 +62,7 @@ class Event extends Model
         'registration_opens_at',
         'registration_closes_at',
         'status',
+        'kind',
         'cover_photo',
         'fee',
     ];
@@ -50,8 +79,17 @@ class Event extends Model
             'registration_opens_at' => 'datetime',
             'registration_closes_at' => 'datetime',
             'status' => EventStatus::class,
+            'kind' => EventKind::class,
             'fee' => 'decimal:2',
         ];
+    }
+
+    /**
+     * Get the event's fee list (Member, Guest, then the admin's extra rows) in display order.
+     */
+    public function fees(): HasMany
+    {
+        return $this->hasMany(EventFee::class)->orderBy('sort_order')->orderBy('id');
     }
 
     /**
