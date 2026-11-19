@@ -437,9 +437,9 @@ class EventController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $query = EventRegistration::query()->where('event_id', $event->id)->with('user')->orderBy('registered_at', 'desc');
+        $query = EventRegistration::query()->where('event_id', $event->id)->with(['user', 'feeLines'])->orderBy('registered_at', 'desc');
 
-        return Excel::download(new EventRegistrationsExport($query), 'event-'.$event->id.'-registrations-'.now()->format('Y-m-d').'.xlsx');
+        return Excel::download(new EventRegistrationsExport($query, $event), 'event-'.$event->id.'-registrations-'.now()->format('Y-m-d').'.xlsx');
     }
 
     /**

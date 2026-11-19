@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\EventKind;
 use App\Enums\PaymentStatus;
 use App\Exports\AdminListExport;
 use App\Models\Event;
@@ -151,7 +152,58 @@ it("exports only the selected event's registrations", function () {
     Excel::assertDownloaded("event-{$event->id}-registrations-".now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
         $rows = exportRows($export);
 
-        return count($rows) === 1 && $rows[0]['Name'] === 'Guest One' && $rows[0]['Guests'] === 2;
+        return count($rows) === 1 && $rows[0]['Name'] === 'Guest One';
+    });
+});
+
+it('exports one count column per fee row', function () {
+    Excel::fake();
+    $superAdmin = User::factory()->superAdmin()->create();
+    $event = Event::factory()->open()->withFees(500, 1000, ['Ex-student' => 800])->create(['kind' => EventKind::Picnic])->fresh();
+    $guestId = $event->fees->firstWhere('name', 'Guest')->id;
+    $this->postJson("/api/events/{$event->id}/register-guest", [
+        'name' => 'Rahim',
+        'phone' => '01711111111',
+        'address' => 'Jahapur',
+        'ssc_jsc' => 'SSC 2005',
+        'father_name' => 'Karim',
+        'counts' => [$guestId => 2],
+    ])->assertCreated();
+
+    $this->actingAs($superAdmin, 'sanctum')->get("/api/events/{$event->id}/registrations/export")->assertOk();
+
+    Excel::assertDownloaded("event-{$event->id}-registrations-".now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
+        $rows = exportRows($export);
+
+        return $rows[0]['Guest count'] === 2
+            && $rows[0]['Member count'] === 0
+            && $rows[0]['Ex-student count'] === 0
+            && $rows[0]['Fee Breakdown'] === 'Guest ×2 @ 1000.00'
+            && $rows[0]["Father's Name"] === 'Karim'
+            && $rows[0]['SSC/JSC Batch'] === 'SSC 2005'
+            && $rows[0]['Total Fees'] === '2000.00'
+            && ! array_key_exists('Guests', $rows[0]);
+    });
+});
+
+it('keeps stored fields after the event kind changes', function () {
+    Excel::fake();
+    $superAdmin = User::factory()->superAdmin()->create();
+    $event = Event::factory()->open()->withFees(500, 1000)->create(['kind' => EventKind::Picnic]);
+    $this->postJson("/api/events/{$event->id}/register-guest", [
+        'name' => 'Rahim',
+        'phone' => '01711111111',
+        'address' => 'Jahapur',
+        'ssc_jsc' => 'SSC 2005',
+    ])->assertCreated();
+    $event->update(['kind' => EventKind::Sports]);
+
+    $this->actingAs($superAdmin, 'sanctum')->getJson("/api/events/{$event->id}/registrations")
+        ->assertJsonPath('data.0.ssc_jsc', 'SSC 2005');
+    $this->actingAs($superAdmin, 'sanctum')->get("/api/events/{$event->id}/registrations/export")->assertOk();
+
+    Excel::assertDownloaded("event-{$event->id}-registrations-".now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
+        return exportRows($export)[0]['SSC/JSC Batch'] === 'SSC 2005';
     });
 });
 
