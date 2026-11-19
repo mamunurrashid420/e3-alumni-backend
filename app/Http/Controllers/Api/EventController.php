@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\EventFeeType;
 use App\Enums\EventStatus;
 use App\Exports\EventRegistrationsExport;
 use App\Exports\EventsExport;
@@ -105,7 +106,7 @@ class EventController extends Controller
         }
 
         $guestCount = (int) ($data['guest_count'] ?? 0);
-        $eventFee = $event->fee !== null ? (float) $event->fee : null;
+        $eventFee = (float) $event->fees->firstWhere('type', EventFeeType::Member)?->amount;
         $participantFee = isset($data['participant_fee']) ? (float) $data['participant_fee'] : $eventFee;
         $totalFees = isset($data['total_fees']) ? (float) $data['total_fees'] : ($eventFee !== null ? $eventFee * (1 + $guestCount) : null);
 
@@ -164,7 +165,7 @@ class EventController extends Controller
         }
 
         $guestCount = (int) ($data['guest_count'] ?? 0);
-        $eventFee = $event->fee !== null ? (float) $event->fee : null;
+        $eventFee = (float) $event->fees->firstWhere('type', EventFeeType::Guest)?->amount;
         $participantFee = isset($data['participant_fee']) ? (float) $data['participant_fee'] : $eventFee;
         $totalFees = isset($data['total_fees']) ? (float) $data['total_fees'] : ($eventFee !== null ? $eventFee * (1 + $guestCount) : null);
 
@@ -240,12 +241,6 @@ class EventController extends Controller
                     'sort_order' => $sortOrder++,
                 ]);
             }
-        }
-
-        if ($request->has('fee')) {
-            $data['fee'] = $request->input('fee') === '' || $request->input('fee') === null
-                ? null
-                : (float) $request->input('fee');
         }
 
         $event->update($data);

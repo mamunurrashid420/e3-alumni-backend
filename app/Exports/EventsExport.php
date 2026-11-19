@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Enums\EventFeeType;
 use App\Models\Event;
 
 /**
@@ -20,7 +21,8 @@ class EventsExport extends AdminListExport
             'Status' => fn (Event $r): mixed => $r->status,
             'Event At' => fn (Event $r): mixed => $r->event_at,
             'Location' => fn (Event $r): mixed => $r->location,
-            'Fee' => fn (Event $r): mixed => $r->fee,
+            'Member Fee' => fn (Event $r): mixed => $r->fees->firstWhere('type', EventFeeType::Member)?->amount,
+            'Guest Fee' => fn (Event $r): mixed => $r->fees->firstWhere('type', EventFeeType::Guest)?->amount,
             'Registration Opens' => fn (Event $r): mixed => $r->registration_opens_at,
             'Registration Closes' => fn (Event $r): mixed => $r->registration_closes_at,
             'Registrations' => fn (Event $r): mixed => $r->registrations_count,

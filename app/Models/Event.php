@@ -64,7 +64,6 @@ class Event extends Model
         'status',
         'kind',
         'cover_photo',
-        'fee',
     ];
 
     /**
@@ -80,7 +79,6 @@ class Event extends Model
             'registration_closes_at' => 'datetime',
             'status' => EventStatus::class,
             'kind' => EventKind::class,
-            'fee' => 'decimal:2',
         ];
     }
 

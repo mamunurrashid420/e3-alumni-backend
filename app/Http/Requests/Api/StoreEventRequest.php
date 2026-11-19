@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api;
 
 use App\Enums\EventStatus;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -19,7 +20,7 @@ class StoreEventRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
@@ -33,7 +34,6 @@ class StoreEventRequest extends FormRequest
             'registration_closes_at' => ['required', 'date', 'after:registration_opens_at'],
             'status' => ['required', 'string', Rule::in([EventStatus::Draft->value, EventStatus::Open->value])],
             'cover_photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
-            'fee' => ['nullable', 'numeric', 'min:0'],
         ];
     }
 }
