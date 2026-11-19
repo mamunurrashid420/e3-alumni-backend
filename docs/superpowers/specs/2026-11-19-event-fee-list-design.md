@@ -131,7 +131,7 @@ institute name), `team_member_count` (unsigned int).
 | Gender | ✔ | ✔ |
 | Mobile* | ✔ | ✔ |
 | Address* | ✔ | ✔ |
-| SSC batch | ✔ | — |
+| SSC/JSC batch* | ✔ | — |
 | Occupation with institute name | ✔ | — |
 | Team / Institute name | — | ✔ (information only) |
 | Total team members | — | ✔ (information only) |
@@ -141,11 +141,21 @@ institute name), `team_member_count` (unsigned int).
 | Notes (optional) | ✔ | ✔ |
 
 Starred fields are required for non-logged-in registrants (as today). For a logged-in member the
-form pre-fills name, father's name, gender, mobile, SSC batch, address and occupation
+form pre-fills name, father's name, gender, mobile, SSC/JSC batch, address and occupation
 (profession + designation/organisation) from `MemberProfile`; the member can edit them and the
 server falls back to the profile for anything left blank (as `register` does today for
 name/phone/address/ssc_jsc). Fields that don't belong to the event's kind are ignored by the
 server.
+
+**SSC/JSC batch** (label "SSC/JSC batch", stored in the existing `ssc_jsc` column) is
+**required for everyone on gathering events**, with no "not a student" option — the user's
+decision, matching the sheet's star. It is two selects: exam (SSC / JSC) and year from
+`BATCH_YEARS` (1969–2040, `alumni-frontend/src/lib/siteSettings.ts`), stored as e.g.
+`"SSC 2005"` (the format `register` already uses). Members get it pre-filled from the profile
+(`ssc_year`, else `jsc_year`, the same batch rule as the member ID and certificate); a member
+whose profile has neither must choose one. The server validates the `SSC|JSC YYYY` format and
+the year range of `StoreMembershipApplicationRequest`. Not shown or required on competition
+events.
 
 ### API changes
 
@@ -226,13 +236,14 @@ export columns; data migration on a seeded old-style event.
 - No registrant/companion setting on rows: extras count only companions; non-logged-in Guest
   count includes the registrant (min 1); member's own row fixed at 1.
 - Payment document stays optional.
+- "SSC/JSC batch" (renamed from SSC batch) is required for everyone on gathering events, with no
+  opt-out for outsiders.
 - Storage approach A (tables with snapshots).
 
 ## Left to the builder (my calls, open to correction)
 
 - Exact enum values/labels for kinds; fee name max length 100; counts capped at 50 each.
-- SSC batch is optional for non-logged-in registrants (a Guest may not be an ex-student),
-  pre-filled for members.
+- SSC/JSC batch input is exam select + year select, stored as `"SSC 2005"` / `"JSC 2003"`.
 - Null old `fee` migrates to 0.
 - Old `participant_fee` / `guest_count` columns are kept and filled for compatibility, not
   dropped.
