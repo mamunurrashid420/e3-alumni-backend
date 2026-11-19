@@ -19,6 +19,7 @@ class EventsExport extends AdminListExport
             'ID' => fn (Event $r): mixed => $r->id,
             'Title' => fn (Event $r): mixed => $r->title,
             'Status' => fn (Event $r): mixed => $r->status,
+            'Kind' => fn (Event $r): mixed => $r->kind?->label(),
             'Event At' => fn (Event $r): mixed => $r->event_at,
             'Location' => fn (Event $r): mixed => $r->location,
             'Member Fee' => fn (Event $r): mixed => $r->fees->firstWhere('type', EventFeeType::Member)?->amount,

@@ -15,13 +15,16 @@ use App\Http\Resources\Api\EventListResource;
 use App\Http\Resources\Api\EventRegistrationResource;
 use App\Http\Resources\Api\EventResource;
 use App\Models\Event;
+use App\Models\EventFee;
 use App\Models\EventPhoto;
 use App\Models\EventRegistration;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -197,15 +200,21 @@ class EventController extends Controller
         }
 
         $data = $request->validated();
-        unset($data['cover_photo']);
+        $fees = array_values($request->input('fees'));
+        unset($data['cover_photo'], $data['fees']);
         if ($request->hasFile('cover_photo')) {
             $file = $request->file('cover_photo');
             $filename = 'cover_'.Str::random(20).'.'.$file->getClientOriginalExtension();
             $data['cover_photo'] = $file->storeAs('events/covers', $filename, 'public');
         }
-        $event = Event::create($data);
+        $event = DB::transaction(function () use ($data, $fees): Event {
+            $event = Event::create($data);
+            $this->syncFees($event, $fees);
 
-        $event->loadCount('registrations');
+            return $event;
+        });
+
+        $event->load('fees')->loadCount('registrations');
 
         return (new EventResource($event))->response()->setStatusCode(201);
     }
@@ -220,7 +229,8 @@ class EventController extends Controller
         }
 
         $data = $request->validated();
-        unset($data['cover_photo'], $data['photos']);
+        $fees = $request->has('fees') ? array_values($request->input('fees')) : null;
+        unset($data['cover_photo'], $data['photos'], $data['fees']);
 
         if ($request->hasFile('cover_photo')) {
             if ($event->cover_photo) {
@@ -243,13 +253,68 @@ class EventController extends Controller
             }
         }
 
-        $event->update($data);
+        DB::transaction(function () use ($event, $data, $fees): void {
+            $event->update($data);
+            if ($fees !== null) {
+                $this->syncFees($event, $fees);
+            }
+        });
 
-        $event->load('photos')->loadCount('registrations');
+        $event->load(['photos', 'fees'])->loadCount('registrations');
 
         return response()->json([
             'data' => new EventResource($event),
         ]);
+    }
+
+    /**
+     * Replace the event's fee list with the submitted one: Member and Guest rows are matched by
+     * type, extra rows by id (new ones created, missing ones deleted); list order becomes sort order.
+     *
+     * @param  list<array{id?: int|null, type: string, name?: string|null, amount: int|float|string}>  $fees
+     *
+     * @throws ValidationException
+     */
+    private function syncFees(Event $event, array $fees): void
+    {
+        $existing = $event->fees()->get();
+        $keptExtraIds = [];
+
+        foreach (array_values($fees) as $index => $fee) {
+            $type = EventFeeType::from($fee['type']);
+            $values = ['amount' => $fee['amount'], 'sort_order' => $index];
+
+            if ($type !== EventFeeType::Extra) {
+                $row = $existing->firstWhere('type', $type);
+                $values['name'] = $type === EventFeeType::Member ? 'Member' : 'Guest';
+                $row ? $row->update($values) : $event->fees()->create($values + ['type' => $type]);
+
+                continue;
+            }
+
+            $values['name'] = trim((string) $fee['name']);
+            if (! empty($fee['id'])) {
+                $row = $existing->first(fn (EventFee $f): bool => $f->id === (int) $fee['id'] && $f->type === EventFeeType::Extra);
+                if (! $row) {
+                    throw ValidationException::withMessages([
+                        "fees.{$index}.id" => 'This fee row does not belong to the event.',
+                    ]);
+                }
+                $row->update($values);
+                $keptExtraIds[] = $row->id;
+
+                continue;
+            }
+
+            $keptExtraIds[] = $event->fees()->create($values + ['type' => EventFeeType::Extra])->id;
+        }
+
+        $event->fees()
+            ->where('type', EventFeeType::Extra)
+            ->whereNotIn('id', $keptExtraIds)
+            ->delete();
+
+        $event->unsetRelation('fees');
     }
 
     /**

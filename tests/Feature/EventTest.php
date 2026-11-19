@@ -296,6 +296,11 @@ it('stores event as super admin with cover photo', function () {
             'registration_opens_at' => now()->addDay()->toIso8601String(),
             'registration_closes_at' => now()->addDays(4)->toIso8601String(),
             'status' => EventStatus::Open->value,
+            'kind' => 'reunion',
+            'fees' => [
+                ['type' => 'member', 'amount' => 500],
+                ['type' => 'guest', 'amount' => 1000],
+            ],
             'cover_photo' => $file,
         ], ['Accept' => 'application/json']);
 
@@ -327,7 +332,7 @@ it('validates event store request', function () {
     $response = $this->actingAs($superAdmin, 'sanctum')
         ->postJson('/api/events', []);
 
-    $response->assertUnprocessable()->assertJsonValidationErrors(['title', 'event_at', 'registration_opens_at', 'registration_closes_at', 'status']);
+    $response->assertUnprocessable()->assertJsonValidationErrors(['title', 'event_at', 'registration_opens_at', 'registration_closes_at', 'status', 'kind', 'fees']);
 });
 
 // --- Super admin: update (close with photos) ---
