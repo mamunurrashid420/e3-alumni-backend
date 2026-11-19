@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\EventKind;
 use App\Enums\EventStatus;
 use App\Models\Event;
 use App\Models\EventRegistration;
@@ -97,16 +98,17 @@ it('registers member for open event', function () {
     $event = Event::factory()->open()->create();
 
     $response = $this->actingAs($member, 'sanctum')
-        ->postJson("/api/events/{$event->id}/register");
+        ->postJson("/api/events/{$event->id}/register", ['ssc_jsc' => 'SSC 2000']);
 
     $response->assertCreated()->assertJson(['message' => 'Registered successfully.']);
     $this->assertDatabaseHas('event_registrations', ['event_id' => $event->id, 'user_id' => $member->id]);
 });
 
-it('registers member with subscription guest details and payment document', function () {
+it('registers member with guests, guest details and payment document', function () {
     Storage::fake('public');
     $member = User::factory()->member()->create(['member_id' => 'G-2000-0002', 'name' => 'Jane Doe', 'phone' => '+8801798765432']);
-    $event = Event::factory()->open()->create();
+    $event = Event::factory()->open()->withFees(500, 500)->create();
+    $guestFeeId = $event->fresh()->fees->firstWhere('name', 'Guest')->id;
 
     $file = UploadedFile::fake()->create('payment.pdf', 100, 'application/pdf');
 
@@ -116,10 +118,8 @@ it('registers member with subscription guest details and payment document', func
             'phone' => '+8801798765432',
             'address' => '456 Road, Chittagong',
             'ssc_jsc' => 'SSC 2005',
-            'guest_count' => 2,
+            'counts' => [$guestFeeId => 2],
             'guest_details' => 'Spouse, Child',
-            'participant_fee' => 500,
-            'total_fees' => 1500,
             'payment_document' => $file,
         ]);
 
@@ -167,8 +167,8 @@ it('registers guest for open event without auth', function () {
     ]);
 });
 
-it('registers guest with optional ssc_jsc', function () {
-    $event = Event::factory()->open()->create();
+it('registers guest without ssc_jsc on a competition event', function () {
+    $event = Event::factory()->open()->create(['kind' => EventKind::Sports]);
 
     $response = $this->postJson("/api/events/{$event->id}/register-guest", [
         'name' => 'Guest User',
@@ -252,6 +252,7 @@ it('returns 422 when guest registration and registration period has ended', func
         'name' => 'Guest User',
         'phone' => '+8801712345678',
         'address' => '123 Street, Dhaka',
+        'ssc_jsc' => 'SSC 2010',
     ]);
 
     $response->assertUnprocessable()->assertJsonFragment(['message' => 'Registration period has ended for this event.']);

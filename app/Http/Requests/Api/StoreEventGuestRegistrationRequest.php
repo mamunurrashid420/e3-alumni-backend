@@ -2,10 +2,15 @@
 
 namespace App\Http\Requests\Api;
 
+use App\Models\Event;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreEventGuestRegistrationRequest extends FormRequest
 {
+    use ValidatesEventRegistration;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -17,21 +22,22 @@ class StoreEventGuestRegistrationRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
+        $rules = $this->registrationRules();
+        $rules['ssc_jsc'][] = Rule::requiredIf(function (): bool {
+            $event = $this->route('event');
+
+            return $event instanceof Event && ! $event->kind->isCompetition();
+        });
+
         return [
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', 'max:50'],
             'address' => ['required', 'string', 'max:1000'],
-            'ssc_jsc' => ['nullable', 'string', 'max:100'],
-            'notes' => ['nullable', 'string', 'max:1000'],
-            'guest_count' => ['nullable', 'integer', 'min:0', 'max:50'],
-            'guest_details' => ['nullable', 'string', 'max:2000'],
-            'participant_fee' => ['nullable', 'numeric', 'min:0'],
-            'total_fees' => ['nullable', 'numeric', 'min:0'],
-            'payment_document' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            ...$rules,
         ];
     }
 }

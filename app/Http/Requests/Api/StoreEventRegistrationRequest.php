@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Api;
 
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreEventRegistrationRequest extends FormRequest
 {
+    use ValidatesEventRegistration;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -15,9 +18,10 @@ class StoreEventRegistrationRequest extends FormRequest
     }
 
     /**
-     * Get the validation rules that apply to the request.
+     * Get the validation rules that apply to the request. Blank fields fall back to the member's
+     * profile in the controller.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
@@ -25,13 +29,7 @@ class StoreEventRegistrationRequest extends FormRequest
             'name' => ['nullable', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'address' => ['nullable', 'string', 'max:1000'],
-            'ssc_jsc' => ['nullable', 'string', 'max:100'],
-            'notes' => ['nullable', 'string', 'max:1000'],
-            'guest_count' => ['nullable', 'integer', 'min:0', 'max:50'],
-            'guest_details' => ['nullable', 'string', 'max:2000'],
-            'participant_fee' => ['nullable', 'numeric', 'min:0'],
-            'total_fees' => ['nullable', 'numeric', 'min:0'],
-            'payment_document' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            ...$this->registrationRules(),
         ];
     }
 }

@@ -18,6 +18,7 @@ use App\Models\Event;
 use App\Models\EventFee;
 use App\Models\EventPhoto;
 use App\Models\EventRegistration;
+use App\Services\EventRegistrationPricing;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,6 +31,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class EventController extends Controller
 {
+    public function __construct(private readonly EventRegistrationPricing $pricing) {}
+
     /**
      * Display a listing of events (public).
      */
@@ -98,34 +101,32 @@ class EventController extends Controller
         }
 
         $user = $request->user();
-        $user->load('memberProfile');
+        $profile = $user->load('memberProfile')->memberProfile;
         $data = $request->validated();
+        $pricing = $this->pricing->price($event, (array) $request->input('counts', []), true);
 
-        $paymentPath = null;
-        if ($request->hasFile('payment_document')) {
-            $file = $request->file('payment_document');
-            $filename = 'payment_'.Str::random(20).'.'.$file->getClientOriginalExtension();
-            $paymentPath = $file->storeAs('events/registrations/'.$event->id, $filename, 'public');
-        }
+        $profileBatch = match (true) {
+            $profile?->ssc_year !== null => 'SSC '.$profile->ssc_year,
+            $profile?->jsc_year !== null => 'JSC '.$profile->jsc_year,
+            default => null,
+        };
+        $profileOccupation = collect([$profile?->profession, $profile?->designation, $profile?->institute_name])
+            ->filter(fn (?string $part): bool => filled($part))
+            ->implode(', ');
 
-        $guestCount = (int) ($data['guest_count'] ?? 0);
-        $eventFee = (float) $event->fees->firstWhere('type', EventFeeType::Member)?->amount;
-        $participantFee = isset($data['participant_fee']) ? (float) $data['participant_fee'] : $eventFee;
-        $totalFees = isset($data['total_fees']) ? (float) $data['total_fees'] : ($eventFee !== null ? $eventFee * (1 + $guestCount) : null);
-
-        $event->registrations()->create([
+        $this->storeRegistration($request, $event, $pricing, [
             'user_id' => $user->id,
-            'registered_at' => now(),
             'name' => $data['name'] ?? $user->name,
+            'father_name' => $data['father_name'] ?? $profile?->father_name,
+            'gender' => $data['gender'] ?? $profile?->gender,
             'phone' => $data['phone'] ?? $user->phone,
-            'address' => $data['address'] ?? $user->memberProfile?->present_address,
-            'ssc_jsc' => $data['ssc_jsc'] ?? ($user->memberProfile?->ssc_year ? 'SSC '.$user->memberProfile->ssc_year : null),
+            'address' => $data['address'] ?? $profile?->present_address,
+            'ssc_jsc' => $data['ssc_jsc'] ?? $profileBatch,
+            'occupation' => $data['occupation'] ?? ($profileOccupation !== '' ? $profileOccupation : null),
+            'team_name' => $data['team_name'] ?? null,
+            'team_member_count' => $data['team_member_count'] ?? null,
             'notes' => $data['notes'] ?? null,
-            'guest_count' => $guestCount,
             'guest_details' => $data['guest_details'] ?? null,
-            'participant_fee' => $participantFee,
-            'total_fees' => $totalFees,
-            'payment_document_path' => $paymentPath,
         ]);
 
         return response()->json(['message' => 'Registered successfully.'], 201);
@@ -159,32 +160,21 @@ class EventController extends Controller
         }
 
         $data = $request->validated();
+        $pricing = $this->pricing->price($event, (array) $request->input('counts', []), false);
 
-        $paymentPath = null;
-        if ($request->hasFile('payment_document')) {
-            $file = $request->file('payment_document');
-            $filename = 'payment_'.Str::random(20).'.'.$file->getClientOriginalExtension();
-            $paymentPath = $file->storeAs('events/registrations/'.$event->id, $filename, 'public');
-        }
-
-        $guestCount = (int) ($data['guest_count'] ?? 0);
-        $eventFee = (float) $event->fees->firstWhere('type', EventFeeType::Guest)?->amount;
-        $participantFee = isset($data['participant_fee']) ? (float) $data['participant_fee'] : $eventFee;
-        $totalFees = isset($data['total_fees']) ? (float) $data['total_fees'] : ($eventFee !== null ? $eventFee * (1 + $guestCount) : null);
-
-        $event->registrations()->create([
+        $this->storeRegistration($request, $event, $pricing, [
             'user_id' => null,
             'name' => $data['name'],
+            'father_name' => $data['father_name'] ?? null,
+            'gender' => $data['gender'] ?? null,
             'phone' => $data['phone'],
             'address' => $data['address'],
             'ssc_jsc' => $data['ssc_jsc'] ?? null,
-            'registered_at' => now(),
+            'occupation' => $data['occupation'] ?? null,
+            'team_name' => $data['team_name'] ?? null,
+            'team_member_count' => $data['team_member_count'] ?? null,
             'notes' => $data['notes'] ?? null,
-            'guest_count' => $guestCount,
             'guest_details' => $data['guest_details'] ?? null,
-            'participant_fee' => $participantFee,
-            'total_fees' => $totalFees,
-            'payment_document_path' => $paymentPath,
         ]);
 
         return response()->json(['message' => 'Registered successfully.'], 201);
@@ -265,6 +255,48 @@ class EventController extends Controller
         return response()->json([
             'data' => new EventResource($event),
         ]);
+    }
+
+    /**
+     * Save a priced registration with its fee lines and optional payment document. Fields that do
+     * not belong to the event's form (team fields on gatherings, batch and occupation on
+     * competitions) are dropped; gatherings must end up with an SSC/JSC batch.
+     *
+     * @param  array{lines: list<array<string, mixed>>, total: string, own_amount: string, people: int}  $pricing
+     * @param  array<string, mixed>  $attributes
+     *
+     * @throws ValidationException
+     */
+    private function storeRegistration(Request $request, Event $event, array $pricing, array $attributes): void
+    {
+        if ($event->kind->isCompetition()) {
+            $attributes['ssc_jsc'] = null;
+            $attributes['occupation'] = null;
+        } else {
+            $attributes['team_name'] = null;
+            $attributes['team_member_count'] = null;
+            if (blank($attributes['ssc_jsc'])) {
+                throw ValidationException::withMessages(['ssc_jsc' => 'The SSC/JSC batch is required.']);
+            }
+        }
+
+        $paymentPath = null;
+        if ($request->hasFile('payment_document')) {
+            $file = $request->file('payment_document');
+            $filename = 'payment_'.Str::random(20).'.'.$file->getClientOriginalExtension();
+            $paymentPath = $file->storeAs('events/registrations/'.$event->id, $filename, 'public');
+        }
+
+        DB::transaction(function () use ($event, $pricing, $attributes, $paymentPath): void {
+            $registration = $event->registrations()->create($attributes + [
+                'registered_at' => now(),
+                'guest_count' => max(0, $pricing['people'] - 1),
+                'participant_fee' => $pricing['own_amount'],
+                'total_fees' => $pricing['total'],
+                'payment_document_path' => $paymentPath,
+            ]);
+            $registration->feeLines()->createMany($pricing['lines']);
+        });
     }
 
     /**
@@ -366,7 +398,7 @@ class EventController extends Controller
             abort(403, 'Forbidden.');
         }
 
-        $query = $event->registrations()->with('user')->orderBy('registered_at', 'desc');
+        $query = $event->registrations()->with(['user', 'feeLines'])->orderBy('registered_at', 'desc');
 
         if ($request->boolean('all')) {
             $registrations = $query->get();
