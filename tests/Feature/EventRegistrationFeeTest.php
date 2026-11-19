@@ -69,8 +69,6 @@ it('charges a member their fee plus the people they bring', function () {
     $this->actingAs($member, 'sanctum')->postJson("/api/events/{$event->id}/register", [
         'ssc_jsc' => 'SSC 2005',
         'counts' => [feeId($event, 'Guest') => 2, feeId($event, 'Child (under 3)') => 1],
-        'total_fees' => 1,
-        'participant_fee' => 1,
     ])->assertCreated();
 
     $registration = EventRegistration::firstOrFail();
@@ -293,4 +291,31 @@ it('returns the fee breakdown to the admin', function () {
         ->assertJsonPath('data.0.fees.0.count', 1)
         ->assertJsonPath('data.0.fees.0.subtotal', 1000)
         ->assertJsonPath('data.0.father_name', 'Karim');
+});
+
+it('rejects fields sent by an out-of-date page', function () {
+    $event = picnic();
+
+    foreach (['guest_count' => 3, 'participant_fee' => 1, 'total_fees' => 1] as $field => $value) {
+        $response = $this->postJson("/api/events/{$event->id}/register-guest", guestForm([$field => $value]));
+
+        $response->assertUnprocessable()->assertJsonValidationErrors([$field]);
+        expect($response->json("errors.{$field}.0"))->toContain('reload');
+    }
+
+    expect(EventRegistration::count())->toBe(0);
+});
+
+it('cuts a long occupation from the profile to fit', function () {
+    $event = picnic();
+    $member = memberWithProfile([
+        'ssc_year' => 2005,
+        'profession' => str_repeat('p', 200),
+        'designation' => str_repeat('d', 200),
+        'institute_name' => str_repeat('i', 200),
+    ]);
+
+    $this->actingAs($member, 'sanctum')->postJson("/api/events/{$event->id}/register", [])->assertCreated();
+
+    expect(mb_strlen(EventRegistration::firstOrFail()->occupation))->toBe(255);
 });

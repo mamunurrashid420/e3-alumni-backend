@@ -28,6 +28,26 @@ trait ValidatesEventRegistration
             'counts' => ['nullable', 'array'],
             'counts.*' => ['nullable', 'integer', 'min:0', 'max:50'],
             'payment_document' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            // Sent only by the pre-fee-list form; rejected so an open old tab can't lose its guests.
+            'guest_count' => ['prohibited'],
+            'participant_fee' => ['prohibited'],
+            'total_fees' => ['prohibited'],
+        ];
+    }
+
+    /**
+     * Custom validation messages.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        $outdated = 'This page is out of date. Please reload it and try again.';
+
+        return [
+            'guest_count.prohibited' => $outdated,
+            'participant_fee.prohibited' => $outdated,
+            'total_fees.prohibited' => $outdated,
         ];
     }
 

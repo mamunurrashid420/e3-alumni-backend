@@ -122,7 +122,7 @@ class EventController extends Controller
             'phone' => $data['phone'] ?? $user->phone,
             'address' => $data['address'] ?? $profile?->present_address,
             'ssc_jsc' => $data['ssc_jsc'] ?? $profileBatch,
-            'occupation' => $data['occupation'] ?? ($profileOccupation !== '' ? $profileOccupation : null),
+            'occupation' => $data['occupation'] ?? ($profileOccupation !== '' ? Str::limit($profileOccupation, 255, '') : null),
             'team_name' => $data['team_name'] ?? null,
             'team_member_count' => $data['team_member_count'] ?? null,
             'notes' => $data['notes'] ?? null,
