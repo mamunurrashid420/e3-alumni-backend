@@ -33,7 +33,13 @@ class DataListRowsExport extends AdminListExport
     {
         $columns = ['Serial' => fn (DataListRow $r): mixed => ++$this->serial];
         foreach ($this->listColumns as $column) {
-            $columns[$column->heading()] = function (DataListRow $r) use ($column): mixed {
+            // Labels may repeat (a column named "Serial", or "Lab: Others" next to section Lab + "Others"):
+            // number the repeats so no column is lost.
+            $heading = $column->heading();
+            for ($n = 2; array_key_exists($heading, $columns); $n++) {
+                $heading = "{$column->heading()} ({$n})";
+            }
+            $columns[$heading] = function (DataListRow $r) use ($column): mixed {
                 $value = ($r->values ?? [])[$column->key] ?? null;
 
                 return $column->type === DataListColumnType::Photo ? $this->fileUrl($value) : $value;

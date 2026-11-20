@@ -72,6 +72,13 @@ describe('admin list', function () {
     });
 });
 
+it('treats % and _ in the teacher search as plain characters', function () {
+    Teacher::factory()->create(['name' => 'A_B', 'department' => null, 'mobile_number' => null]);
+    Teacher::factory()->create(['name' => 'AxB', 'department' => null, 'mobile_number' => null]);
+
+    expect(array_column(($this->asAdmin)()->getJson('/api/teachers?search=_')->json('data'), 'name'))->toBe(['A_B']);
+});
+
 describe('admin changes', function () {
     it('adds a teacher with a photo at the end of the list', function () {
         Teacher::factory()->create(['sort_order' => 7]);

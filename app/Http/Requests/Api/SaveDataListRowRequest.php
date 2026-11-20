@@ -48,7 +48,12 @@ class SaveDataListRowRequest extends FormRequest
                 && ! empty($existing[$column->key])
                 && ! in_array($column->key, $removing, true);
             $presence = $column->required && ! $hasStoredPhoto ? 'required' : 'nullable';
-            $rules['values.'.$column->key] = [$presence, ...$column->type->valueRules($column->options ?? [])];
+            $options = $column->options ?? [];
+            if ($column->type === DataListColumnType::Dropdown && isset($existing[$column->key])) {
+                // A value saved before its choice was removed may be kept as it is.
+                $options[] = (string) $existing[$column->key];
+            }
+            $rules['values.'.$column->key] = [$presence, ...$column->type->valueRules($options)];
         }
 
         return $rules;

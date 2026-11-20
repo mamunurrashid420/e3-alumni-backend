@@ -182,7 +182,7 @@ class TeacherController extends Controller
             ->when($status === 'former', fn (Builder $q) => $q->where(fn (Builder $q) => $q->where('is_current', false)->orWhere('is_deceased', true)))
             ->when($alive !== null, fn (Builder $q) => $q->where('is_deceased', $alive === 'deceased'))
             ->when($search !== '', function (Builder $q) use ($search): void {
-                $like = '%'.mb_strtolower($search).'%';
+                $like = '%'.addcslashes(mb_strtolower($search), '%_'.chr(92)).'%';
                 $q->where(function (Builder $q) use ($like): void {
                     foreach (['name', 'name_bangla', 'mobile_number', 'department'] as $column) {
                         $q->orWhereRaw("LOWER({$column}) LIKE ?", [$like]);

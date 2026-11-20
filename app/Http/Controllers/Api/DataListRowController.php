@@ -36,7 +36,11 @@ class DataListRowController extends Controller
             'per_page' => ['nullable', 'integer', 'between:1,200'],
         ]);
 
-        $page = $this->filteredQuery($dataList, $filters['search'] ?? null)->paginate((int) ($filters['per_page'] ?? 50));
+        $query = $this->filteredQuery($dataList, $filters['search'] ?? null);
+        $perPage = (int) ($filters['per_page'] ?? 50);
+        $lastPage = max(1, (int) ceil((clone $query)->count() / $perPage));
+        // A page past the end (e.g. after deleting the last row on it) shows the last page instead.
+        $page = $query->paginate($perPage, ['*'], 'page', min((int) ($filters['page'] ?? 1), $lastPage));
         $photoKeys = $this->photoKeys($dataList->columns);
 
         return response()->json([
@@ -172,6 +176,10 @@ class DataListRowController extends Controller
                 continue;
             }
 
+            if (! array_key_exists($key, (array) $request->input('values', []))) {
+                // Not on the admin's form (e.g. a column added since the page was opened): keep the stored value.
+                continue;
+            }
             $value = $request->input("values.{$key}");
             if ($value === null || $value === '') {
                 unset($values[$key]);
@@ -231,7 +239,7 @@ class DataListRowController extends Controller
 
         return DataListRow::query()
             ->where('data_list_id', $dataList->id)
-            ->when($search !== '', fn (Builder $q) => $q->where('search_text', 'like', '%'.$search.'%'))
+            ->when($search !== '', fn (Builder $q) => $q->where('search_text', 'like', '%'.addcslashes($search, '%_'.chr(92)).'%'))
             ->orderBy('sort_order')
             ->orderBy('id');
     }

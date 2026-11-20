@@ -186,7 +186,9 @@ describe('rows', function () {
 
         ($this->asAdmin)()->post("{$this->rowsUrl}/{$id}", ['_method' => 'PUT', 'values' => [($this->k)('Name') => 'Renamed']], ['Accept' => 'application/json'])
             ->assertOk();
-        expect(DataListRow::find($id)->values)->toBe([($this->k)('Name') => 'Renamed', ($this->k)('Photo') => $first]);
+        expect(DataListRow::find($id)->values)->toMatchArray([
+            ($this->k)('Name') => 'Renamed', ($this->k)('Beds') => 120, ($this->k)('Kind') => 'Public', ($this->k)('Photo') => $first,
+        ]);
 
         ($this->asAdmin)()->post("{$this->rowsUrl}/{$id}", ['_method' => 'PUT', 'values' => [
             ($this->k)('Name') => 'Renamed', ($this->k)('Photo') => UploadedFile::fake()->image('b.jpg'),
@@ -223,6 +225,45 @@ describe('rows', function () {
 
         ($this->asAdmin)()->deleteJson("{$this->rowsUrl}/{$ids[1]}")->assertNoContent();
         expect($order())->toBe(['A', 'C']);
+    });
+
+    it('keeps a stored dropdown value that is no longer a choice when the row is saved again', function () {
+        $this->list->columns()->where('key', ($this->k)('Photo'))->update(['required' => false]);
+        $id = ($this->asAdmin)()->postJson($this->rowsUrl, ['values' => [($this->k)('Name') => 'A', ($this->k)('Kind') => 'Public']])->json('data.id');
+        $this->list->columns()->where('key', ($this->k)('Kind'))->update(['options' => ['Private', 'Charity']]);
+
+        ($this->asAdmin)()->putJson("{$this->rowsUrl}/{$id}", ['values' => [($this->k)('Name') => 'B', ($this->k)('Kind') => 'Public']])->assertOk();
+        ($this->asAdmin)()->putJson("{$this->rowsUrl}/{$id}", ['values' => [($this->k)('Name') => 'B', ($this->k)('Kind') => 'Gone']])
+            ->assertUnprocessable()->assertJsonValidationErrors('values.'.($this->k)('Kind'));
+    });
+
+    it('keeps values of columns the form did not send', function () {
+        $this->list->columns()->where('key', ($this->k)('Photo'))->update(['required' => false]);
+        $id = ($this->asAdmin)()->postJson($this->rowsUrl, ['values' => [($this->k)('Name') => 'A', ($this->k)('Beds') => 5]])->json('data.id');
+
+        ($this->asAdmin)()->putJson("{$this->rowsUrl}/{$id}", ['values' => [($this->k)('Name') => 'B', ($this->k)('Email') => '']])->assertOk();
+
+        expect(DataListRow::find($id)->values)->toMatchArray([($this->k)('Name') => 'B', ($this->k)('Beds') => 5])
+            ->and(DataListRow::find($id)->values)->toHaveCount(2);
+    });
+
+    it('treats % and _ in the search as plain characters', function () {
+        $this->list->columns()->where('key', ($this->k)('Photo'))->update(['required' => false]);
+        foreach (['Ward_7', 'Ward 8'] as $name) {
+            ($this->asAdmin)()->postJson($this->rowsUrl, ['values' => [($this->k)('Name') => $name]])->assertCreated();
+        }
+
+        expect(($this->asAdmin)()->getJson("{$this->rowsUrl}?search=_")->json('data'))->toHaveCount(1);
+    });
+
+    it('serves the last page when asked for a page past the end', function () {
+        $this->list->columns()->where('key', ($this->k)('Photo'))->update(['required' => false]);
+        foreach (['A', 'B', 'C'] as $name) {
+            ($this->asAdmin)()->postJson($this->rowsUrl, ['values' => [($this->k)('Name') => $name]])->assertCreated();
+        }
+
+        $page = ($this->asAdmin)()->getJson("{$this->rowsUrl}?per_page=2&page=5")->assertOk();
+        expect($page->json('meta.current_page'))->toBe(2)->and($page->json('data'))->toHaveCount(1);
     });
 
     it('does not reach a row through another list', function () {

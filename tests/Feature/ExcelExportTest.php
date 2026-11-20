@@ -314,3 +314,22 @@ it('exports a built list with section headings and a serial, applying the search
             && array_key_exists('Biology Lab Equipment: Others', $rows[0]);
     });
 });
+
+it('keeps every export column when headings repeat', function () {
+    Excel::fake();
+    $admin = User::factory()->superAdmin()->create();
+    $slug = $this->actingAs($admin, 'sanctum')->postJson('/api/data-lists', ['name' => 'Rooms', 'group' => 'School'])->json('data.slug');
+    foreach ([['label' => 'Serial', 'type' => 'text'], ['label' => 'Others', 'type' => 'text', 'section' => 'Lab'], ['label' => 'Lab: Others', 'type' => 'text']] as $column) {
+        $this->actingAs($admin, 'sanctum')->postJson("/api/data-lists/{$slug}/columns", $column)->assertCreated();
+    }
+    $keys = DataList::where('slug', $slug)->firstOrFail()->columns()->pluck('key')->all();
+    $this->actingAs($admin, 'sanctum')->postJson("/api/data-lists/{$slug}/rows", ['values' => array_combine($keys, ['S-1', 'x', 'y'])])->assertCreated();
+
+    $this->actingAs($admin, 'sanctum')->get("/api/data-lists/{$slug}/rows/export")->assertOk();
+
+    Excel::assertDownloaded("{$slug}-".now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
+        $row = exportRows($export)[0];
+
+        return $row === ['Serial' => 1, 'Serial (2)' => 'S-1', 'Lab: Others' => 'x', 'Lab: Others (2)' => 'y'];
+    });
+});
