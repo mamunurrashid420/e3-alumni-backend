@@ -54,9 +54,9 @@ it('lists approved members and ex-students together, newest batch first, using S
 
 it('filters by batch, source, condition and search, and pages the result', function () {
     $karim = ($this->member)('Karim', 2005, null, ['member_id' => 'G-2005-0099']);
-    ExStudent::factory()->create(['name' => 'Late One', 'ssc_year' => 2005, 'is_deceased' => true]);
+    ExStudent::factory()->create(['name' => 'Late One', 'ssc_year' => 2005, 'is_deceased' => true, 'mobile_number' => null]);
     ExStudent::factory()->create(['name' => 'Ill One', 'name_bangla' => 'অসুস্থ', 'ssc_year' => 2006, 'health_condition' => 'Kidney', 'mobile_number' => '01999888777']);
-    ExStudent::factory()->create(['name' => 'Linked One', 'ssc_year' => 1990, 'user_id' => ($this->member)('Linked Member', 2007)->id]);
+    ExStudent::factory()->create(['name' => 'Linked One', 'ssc_year' => 1990, 'mobile_number' => null, 'user_id' => ($this->member)('Linked Member', 2007)->id]);
     $names = fn (string $query) => array_column(($this->rows)($query), 'name');
 
     expect($names('?batch=2005'))->toEqualCanonicalizing(['Karim', 'Late One'])

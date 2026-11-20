@@ -7,6 +7,9 @@ use App\Http\Controllers\Api\CertificateSignatoryController;
 use App\Http\Controllers\Api\CommitteeTermController;
 use App\Http\Controllers\Api\ConstitutionPageController;
 use App\Http\Controllers\Api\ConveningCommitteeMemberController;
+use App\Http\Controllers\Api\DataListColumnController;
+use App\Http\Controllers\Api\DataListController;
+use App\Http\Controllers\Api\DataListRowController;
 use App\Http\Controllers\Api\DownloadController;
 use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\ExecutiveCommitteeMemberController;
@@ -60,6 +63,7 @@ Route::middleware(['auth:sanctum', 'super_admin'])->group(function () {
     Route::get('/sub-committees/export', [SubCommitteeMemberController::class, 'export']);
     Route::get('/teachers/export', [TeacherController::class, 'export']);
     Route::get('/batch-students/export', [ExStudentController::class, 'export']);
+    Route::get('/data-lists/{dataList:slug}/rows/export', [DataListRowController::class, 'export']);
 });
 
 Route::get('/user', [UserController::class, 'showCurrentUser'])->middleware('auth:sanctum');
@@ -242,6 +246,23 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/ex-students/{exStudent}', [ExStudentController::class, 'destroy'])->whereNumber('exStudent');
         Route::post('/ex-students/{exStudent}/link', [ExStudentController::class, 'link'])->whereNumber('exStudent');
         Route::delete('/ex-students/{exStudent}/link', [ExStudentController::class, 'unlink'])->whereNumber('exStudent');
+
+        Route::get('/data-lists', [DataListController::class, 'index']);
+        Route::post('/data-lists', [DataListController::class, 'store']);
+        Route::get('/data-lists/{dataList:slug}', [DataListController::class, 'show']);
+        Route::put('/data-lists/{dataList:slug}', [DataListController::class, 'update']);
+        Route::delete('/data-lists/{dataList:slug}', [DataListController::class, 'destroy']);
+        Route::scopeBindings()->group(function () {
+            Route::post('/data-lists/{dataList:slug}/columns', [DataListColumnController::class, 'store']);
+            Route::post('/data-lists/{dataList:slug}/columns/reorder', [DataListColumnController::class, 'reorder']);
+            Route::put('/data-lists/{dataList:slug}/columns/{column}', [DataListColumnController::class, 'update'])->whereNumber('column');
+            Route::delete('/data-lists/{dataList:slug}/columns/{column}', [DataListColumnController::class, 'destroy'])->whereNumber('column');
+            Route::get('/data-lists/{dataList:slug}/rows', [DataListRowController::class, 'index']);
+            Route::post('/data-lists/{dataList:slug}/rows', [DataListRowController::class, 'store']);
+            Route::match(['put', 'post'], '/data-lists/{dataList:slug}/rows/{row}', [DataListRowController::class, 'update'])->whereNumber('row');
+            Route::delete('/data-lists/{dataList:slug}/rows/{row}', [DataListRowController::class, 'destroy'])->whereNumber('row');
+            Route::post('/data-lists/{dataList:slug}/rows/{row}/move', [DataListRowController::class, 'move'])->whereNumber('row');
+        });
 
         Route::post('/about/honor-board', [HonorBoardEntryController::class, 'store']);
         Route::get('/about/honor-board/{honorBoardEntry}', [HonorBoardEntryController::class, 'show']);

@@ -56,12 +56,12 @@ describe('admin list', function () {
     });
 
     it('returns every field, filters by status and alive, and searches', function () {
-        Teacher::factory()->create(['name' => 'Serving', 'name_bangla' => 'সেবক', 'department' => 'Science', 'remarks' => 'note']);
-        Teacher::factory()->create(['name' => 'Retired', 'is_current' => false, 'mobile_number' => '01911111111']);
-        Teacher::factory()->create(['name' => 'Late', 'is_deceased' => true]);
+        Teacher::factory()->create(['name' => 'Serving', 'name_bangla' => 'সেবক', 'department' => 'Science', 'mobile_number' => '01700000000', 'remarks' => 'note']);
+        Teacher::factory()->create(['name' => 'Retired', 'is_current' => false, 'mobile_number' => '01911111111', 'department' => 'Arts']);
+        Teacher::factory()->create(['name' => 'Late', 'is_deceased' => true, 'mobile_number' => '01800000000', 'department' => null]);
         $names = fn (string $query) => array_column(($this->asAdmin)()->getJson('/api/teachers'.$query)->assertOk()->json('data'), 'name');
 
-        expect(($this->asAdmin)()->getJson('/api/teachers')->json('data.0.remarks'))->toBe('note')
+        expect(collect(($this->asAdmin)()->getJson('/api/teachers')->json('data'))->firstWhere('name', 'Serving')['remarks'])->toBe('note')
             ->and($names('?status=current'))->toBe(['Serving'])
             ->and($names('?status=former'))->toEqualCanonicalizing(['Retired', 'Late'])
             ->and($names('?alive=deceased'))->toBe(['Late'])

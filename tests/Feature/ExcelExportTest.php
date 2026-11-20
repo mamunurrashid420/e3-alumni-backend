@@ -6,6 +6,7 @@ use App\Enums\SubCommittee;
 use App\Exports\AdminListExport;
 use App\Exports\BatchStudentsExport;
 use App\Models\CommitteeTerm;
+use App\Models\DataList;
 use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\ExStudent;
@@ -42,6 +43,7 @@ dataset('export endpoints', [
     'sub-committees' => ['/api/sub-committees/export', 'sub-committees'],
     'teachers' => ['/api/teachers/export', 'teachers'],
     'batch students' => ['/api/batch-students/export', 'batch-students'],
+    'built list' => ['/api/data-lists/hospitals/rows/export', 'hospitals'],
 ]);
 
 /**
@@ -287,5 +289,28 @@ it('exports the shown batch rows with a source column', function () {
             && $rows['Late Ex']['Source'] === 'Ex-student'
             && $rows['Late Ex']['Deceased'] === 'Yes'
             && $rows['Late Ex']['Remarks'] === 'note';
+    });
+});
+
+it('exports a built list with section headings and a serial, applying the search', function () {
+    Excel::fake();
+    $admin = User::factory()->superAdmin()->create();
+    $lab = DataList::where('slug', 'lab-equipment')->firstOrFail();
+    $name = $lab->columns()->where('label', 'Science Lab Name')->value('key');
+    $beaker = $lab->columns()->where('label', 'Beaker')->value('key');
+    $this->actingAs($admin, 'sanctum')->postJson('/api/data-lists/lab-equipment/rows', ['values' => [$name => 'Chemistry Lab', $beaker => 12]])->assertCreated();
+    $this->actingAs($admin, 'sanctum')->postJson('/api/data-lists/lab-equipment/rows', ['values' => [$name => 'Physics Lab']])->assertCreated();
+
+    $this->actingAs($admin, 'sanctum')->get('/api/data-lists/lab-equipment/rows/export?search=chem')->assertOk();
+
+    Excel::assertDownloaded('lab-equipment-'.now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
+        $rows = exportRows($export);
+
+        return count($rows) === 1
+            && $rows[0]['Serial'] === 1
+            && $rows[0]['Science Lab Name'] === 'Chemistry Lab'
+            && $rows[0]['General Lab Equipment: Beaker'] === 12
+            && array_key_exists('Physics Lab Equipment: Others', $rows[0])
+            && array_key_exists('Biology Lab Equipment: Others', $rows[0]);
     });
 });
