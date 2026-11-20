@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\ConveningCommitteeMemberController;
 use App\Http\Controllers\Api\DownloadController;
 use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\ExecutiveCommitteeMemberController;
+use App\Http\Controllers\Api\ExStudentController;
 use App\Http\Controllers\Api\GalleryPhotoController;
 use App\Http\Controllers\Api\HomepageController;
 use App\Http\Controllers\Api\HonorBoardEntryController;
@@ -58,6 +59,7 @@ Route::middleware(['auth:sanctum', 'super_admin'])->group(function () {
     Route::get('/about/batch-representatives/export', [BatchRepresentativeController::class, 'export']);
     Route::get('/sub-committees/export', [SubCommitteeMemberController::class, 'export']);
     Route::get('/teachers/export', [TeacherController::class, 'export']);
+    Route::get('/batch-students/export', [ExStudentController::class, 'export']);
 });
 
 Route::get('/user', [UserController::class, 'showCurrentUser'])->middleware('auth:sanctum');
@@ -231,6 +233,15 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/teachers/reorder', [TeacherController::class, 'reorder']);
         Route::match(['put', 'post'], '/teachers/{teacher}', [TeacherController::class, 'update'])->whereNumber('teacher');
         Route::delete('/teachers/{teacher}', [TeacherController::class, 'destroy'])->whereNumber('teacher');
+
+        Route::get('/batch-students', [ExStudentController::class, 'index']);
+        Route::get('/batch-students/batch-years', [ExStudentController::class, 'batchYears']);
+        Route::post('/ex-students', [ExStudentController::class, 'store']);
+        Route::get('/ex-students/{exStudent}', [ExStudentController::class, 'show'])->whereNumber('exStudent');
+        Route::match(['put', 'post'], '/ex-students/{exStudent}', [ExStudentController::class, 'update'])->whereNumber('exStudent');
+        Route::delete('/ex-students/{exStudent}', [ExStudentController::class, 'destroy'])->whereNumber('exStudent');
+        Route::post('/ex-students/{exStudent}/link', [ExStudentController::class, 'link'])->whereNumber('exStudent');
+        Route::delete('/ex-students/{exStudent}/link', [ExStudentController::class, 'unlink'])->whereNumber('exStudent');
 
         Route::post('/about/honor-board', [HonorBoardEntryController::class, 'store']);
         Route::get('/about/honor-board/{honorBoardEntry}', [HonorBoardEntryController::class, 'show']);

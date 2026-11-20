@@ -4,9 +4,11 @@ use App\Enums\EventKind;
 use App\Enums\PaymentStatus;
 use App\Enums\SubCommittee;
 use App\Exports\AdminListExport;
+use App\Exports\BatchStudentsExport;
 use App\Models\CommitteeTerm;
 use App\Models\Event;
 use App\Models\EventRegistration;
+use App\Models\ExStudent;
 use App\Models\MemberProfile;
 use App\Models\MembershipApplication;
 use App\Models\Payment;
@@ -39,6 +41,7 @@ dataset('export endpoints', [
     'batch representatives' => ['/api/about/batch-representatives/export', 'batch-representatives'],
     'sub-committees' => ['/api/sub-committees/export', 'sub-committees'],
     'teachers' => ['/api/teachers/export', 'teachers'],
+    'batch students' => ['/api/batch-students/export', 'batch-students'],
 ]);
 
 /**
@@ -261,5 +264,28 @@ it('exports the filtered teachers with private fields', function () {
             && $rows[0]['Deceased'] === 'Yes'
             && $rows[0]['Remarks'] === 'internal'
             && $rows[0]["Father's Name"] === 'Father';
+    });
+});
+
+it('exports the shown batch rows with a source column', function () {
+    Excel::fake();
+    $member = User::factory()->member()->create(['name' => 'Member Person', 'member_id' => 'G-2005-0001']);
+    MemberProfile::create(['user_id' => $member->id, 'ssc_year' => 2005]);
+    ExStudent::factory()->create(['name' => 'Late Ex', 'ssc_year' => 2005, 'is_deceased' => true, 'remarks' => 'note']);
+    ExStudent::factory()->create(['name' => 'Other Batch', 'ssc_year' => 1999]);
+
+    $this->actingAs(User::factory()->superAdmin()->create(), 'sanctum')
+        ->get('/api/batch-students/export?batch=2005')
+        ->assertOk();
+
+    Excel::assertDownloaded('batch-students-'.now()->format('Y-m-d').'.xlsx', function (BatchStudentsExport $export) {
+        $rows = $export->collection()->map(fn (array $row): array => array_combine($export->headings(), $row))->keyBy('Name');
+
+        return $rows->count() === 2
+            && $rows['Member Person']['Source'] === 'Member'
+            && $rows['Member Person']['Member ID'] === 'G-2005-0001'
+            && $rows['Late Ex']['Source'] === 'Ex-student'
+            && $rows['Late Ex']['Deceased'] === 'Yes'
+            && $rows['Late Ex']['Remarks'] === 'note';
     });
 });
