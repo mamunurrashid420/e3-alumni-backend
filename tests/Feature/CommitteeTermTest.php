@@ -4,6 +4,7 @@ use App\Models\AdvisoryBodyMember;
 use App\Models\CommitteeTerm;
 use App\Models\ExecutiveCommitteeMember;
 use App\Models\SelfDeclaration;
+use App\Models\SubCommitteeMember;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -92,6 +93,18 @@ it('deletes a term with its entries and their files', function () {
 
     Storage::disk('public')->assertMissing(['about-us/executive-committee/p.jpg', 'about-us/executive-committee/signatures/s.png', 'about-us/advisory-body/a.jpg']);
     expect(ExecutiveCommitteeMember::count())->toBe(0)->and(AdvisoryBodyMember::count())->toBe(0);
+});
+
+it('deletes sub-committee photos with the term', function () {
+    $term = CommitteeTerm::factory()->create();
+    Storage::disk('public')->put('committees/sub-committees/s.jpg', 'x');
+    SubCommitteeMember::factory()->create(['committee_term_id' => $term->id, 'photo' => 'committees/sub-committees/s.jpg']);
+
+    $this->actingAs(User::factory()->superAdmin()->create(), 'sanctum')
+        ->deleteJson("/api/committee-terms/{$term->id}")->assertNoContent();
+
+    Storage::disk('public')->assertMissing('committees/sub-committees/s.jpg');
+    expect(SubCommitteeMember::count())->toBe(0);
 });
 
 it('forbids members from managing terms', function () {

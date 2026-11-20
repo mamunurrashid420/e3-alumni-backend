@@ -29,6 +29,7 @@ class StoreCommitteeTermRequest extends FormRequest
             'copy_from_term_id' => ['nullable', 'integer', 'exists:committee_terms,id'],
             'copy_executive' => ['sometimes', 'boolean'],
             'copy_advisory' => ['sometimes', 'boolean'],
+            'copy_sub_committees' => ['sometimes', 'boolean'],
         ];
     }
 

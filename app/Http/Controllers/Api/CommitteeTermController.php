@@ -9,6 +9,7 @@ use App\Http\Resources\Api\CommitteeTermResource;
 use App\Models\AdvisoryBodyMember;
 use App\Models\CommitteeTerm;
 use App\Models\ExecutiveCommitteeMember;
+use App\Models\SubCommitteeMember;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -48,6 +49,7 @@ class CommitteeTermController extends Controller
                     $term,
                     $request->boolean('copy_executive'),
                     $request->boolean('copy_advisory'),
+                    $request->boolean('copy_sub_committees'),
                 );
             }
 
@@ -113,6 +115,7 @@ class CommitteeTermController extends Controller
         $files = $committeeTerm->executiveMembers()->get(['photo', 'signature'])
             ->flatMap(fn (ExecutiveCommitteeMember $entry) => [$entry->photo, $entry->signature])
             ->merge($committeeTerm->advisoryMembers()->pluck('photo'))
+            ->merge($committeeTerm->subCommitteeMembers()->pluck('photo'))
             ->filter()
             ->values()
             ->all();
@@ -131,8 +134,17 @@ class CommitteeTermController extends Controller
      * term are copied (so a replaced person and their replacement aren't both carried over), with the new
      * term's dates. Every photo and signature file is duplicated so the two terms never share a file.
      */
-    private function copyCommittees(CommitteeTerm $from, CommitteeTerm $to, bool $executive, bool $advisory): void
+    private function copyCommittees(CommitteeTerm $from, CommitteeTerm $to, bool $executive, bool $advisory, bool $subCommittees): void
     {
+        if ($subCommittees) {
+            $from->subCommitteeMembers()->get()->each(function (SubCommitteeMember $member) use ($to) {
+                $copy = $member->replicate(['committee_term_id', 'photo']);
+                $copy->committee_term_id = $to->id;
+                $copy->photo = $this->duplicateFile($member->photo, 'photo');
+                $copy->save();
+            });
+        }
+
         if ($executive) {
             $from->executiveMembers()
                 ->whereDate('served_to', '>=', $from->ends_on->toDateString())

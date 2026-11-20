@@ -1,8 +1,10 @@
 <?php
 
+use App\Enums\SubCommittee;
 use App\Models\AdvisoryBodyMember;
 use App\Models\CommitteeTerm;
 use App\Models\ExecutiveCommitteeMember;
+use App\Models\SubCommitteeMember;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -69,6 +71,34 @@ it('copies a linked entry without a photo file as null when the source file is m
 
     $copy = ExecutiveCommitteeMember::where('committee_term_id', $id)->sole();
     expect($copy->user_id)->toBe($member->id)->and($copy->photo)->toBeNull();
+});
+
+it('copies sub-committees with their own photo files', function () {
+    Storage::disk('public')->put('committees/sub-committees/photo_s.jpg', 'img');
+    SubCommitteeMember::factory()->create([
+        'committee_term_id' => $this->source->id, 'committee' => SubCommittee::Sports, 'name' => 'Sporty',
+        'photo' => 'committees/sub-committees/photo_s.jpg', 'sort_order' => 2, 'remarks' => 'note',
+    ]);
+    SubCommitteeMember::factory()->create(['committee_term_id' => $this->source->id, 'committee' => SubCommittee::Women, 'name' => 'Wing']);
+
+    $id = ($this->newTerm)(['copy_sub_committees' => true]);
+
+    $copies = SubCommitteeMember::where('committee_term_id', $id)->orderBy('name')->get();
+    expect($copies->pluck('name')->all())->toBe(['Sporty', 'Wing'])
+        ->and($copies[0]->committee)->toBe(SubCommittee::Sports)
+        ->and($copies[0]->sort_order)->toBe(2)
+        ->and($copies[0]->remarks)->toBe('note')
+        ->and($copies[1]->committee)->toBe(SubCommittee::Women)
+        ->and($copies[0]->photo)->not->toBe('committees/sub-committees/photo_s.jpg');
+    Storage::disk('public')->assertExists(['committees/sub-committees/photo_s.jpg', $copies[0]->photo]);
+});
+
+it('copies no sub-committees unless asked', function () {
+    SubCommitteeMember::factory()->create(['committee_term_id' => $this->source->id]);
+
+    $id = ($this->newTerm)(['copy_executive' => true, 'copy_advisory' => true]);
+
+    expect(SubCommitteeMember::where('committee_term_id', $id)->count())->toBe(0);
 });
 
 it('copies nothing when no copy flags are set', function () {
