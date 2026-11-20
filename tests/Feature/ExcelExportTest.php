@@ -2,12 +2,15 @@
 
 use App\Enums\EventKind;
 use App\Enums\PaymentStatus;
+use App\Enums\SubCommittee;
 use App\Exports\AdminListExport;
+use App\Models\CommitteeTerm;
 use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\MemberProfile;
 use App\Models\MembershipApplication;
 use App\Models\Payment;
+use App\Models\SubCommitteeMember;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Maatwebsite\Excel\Facades\Excel;
@@ -33,6 +36,7 @@ dataset('export endpoints', [
     'executive committee' => ['/api/executive-committee/export', 'executive-committee'],
     'honor board' => ['/api/about/honor-board/export', 'honor-board'],
     'batch representatives' => ['/api/about/batch-representatives/export', 'batch-representatives'],
+    'sub-committees' => ['/api/sub-committees/export', 'sub-committees'],
 ]);
 
 /**
@@ -212,4 +216,28 @@ it('forbids members from exporting event registrations', function () {
     $event = Event::factory()->create();
 
     $this->actingAs($member, 'sanctum')->getJson("/api/events/{$event->id}/registrations/export")->assertForbidden();
+});
+
+it('exports the shown sub-committee and term with remarks', function () {
+    Excel::fake();
+    $this->travelTo('2027-06-01');
+    $current = CommitteeTerm::factory()->create(['label' => '2026–2029', 'starts_on' => '2026-01-07', 'ends_on' => '2029-01-06']);
+    $past = CommitteeTerm::factory()->create(['label' => '2023–2026', 'starts_on' => '2023-01-07', 'ends_on' => '2026-01-06']);
+    SubCommitteeMember::factory()->create(['committee_term_id' => $current->id, 'committee' => SubCommittee::Sports, 'name' => 'Shown', 'remarks' => 'internal']);
+    SubCommitteeMember::factory()->create(['committee_term_id' => $current->id, 'committee' => SubCommittee::Women, 'name' => 'Other committee']);
+    SubCommitteeMember::factory()->create(['committee_term_id' => $past->id, 'committee' => SubCommittee::Sports, 'name' => 'Other term']);
+
+    $this->actingAs(User::factory()->superAdmin()->create(), 'sanctum')
+        ->get("/api/sub-committees/export?committee=sports&term={$current->id}")
+        ->assertOk();
+
+    Excel::assertDownloaded('sub-committees-'.now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
+        $rows = exportRows($export);
+
+        return count($rows) === 1
+            && $rows[0]['Name'] === 'Shown'
+            && $rows[0]['Committee'] === 'Sports Affairs Sub-Committee'
+            && $rows[0]['Term'] === '2026–2029'
+            && $rows[0]['Remarks'] === 'internal';
+    });
 });

@@ -55,6 +55,7 @@ Route::middleware(['auth:sanctum', 'super_admin'])->group(function () {
     Route::get('/executive-committee/export', [ExecutiveCommitteeMemberController::class, 'export']);
     Route::get('/about/honor-board/export', [HonorBoardEntryController::class, 'export']);
     Route::get('/about/batch-representatives/export', [BatchRepresentativeController::class, 'export']);
+    Route::get('/sub-committees/export', [SubCommitteeMemberController::class, 'export']);
 });
 
 Route::get('/user', [UserController::class, 'showCurrentUser'])->middleware('auth:sanctum');
@@ -216,6 +217,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/about/advisory-body/{advisoryBodyMember}', [AdvisoryBodyMemberController::class, 'show']);
         Route::put('/about/advisory-body/{advisoryBodyMember}', [AdvisoryBodyMemberController::class, 'update']);
         Route::delete('/about/advisory-body/{advisoryBodyMember}', [AdvisoryBodyMemberController::class, 'destroy']);
+
+        Route::post('/sub-committees', [SubCommitteeMemberController::class, 'store']);
+        Route::post('/sub-committees/reorder', [SubCommitteeMemberController::class, 'reorder']);
+        Route::match(['put', 'post'], '/sub-committees/{subCommitteeMember}', [SubCommitteeMemberController::class, 'update'])->whereNumber('subCommitteeMember');
+        Route::delete('/sub-committees/{subCommitteeMember}', [SubCommitteeMemberController::class, 'destroy'])->whereNumber('subCommitteeMember');
 
         Route::post('/about/honor-board', [HonorBoardEntryController::class, 'store']);
         Route::get('/about/honor-board/{honorBoardEntry}', [HonorBoardEntryController::class, 'show']);
