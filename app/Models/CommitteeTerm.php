@@ -57,6 +57,14 @@ class CommitteeTerm extends Model
     }
 
     /**
+     * @return HasMany<SubCommitteeMember, $this>
+     */
+    public function subCommitteeMembers(): HasMany
+    {
+        return $this->hasMany(SubCommitteeMember::class);
+    }
+
+    /**
      * @return HasMany<SelfDeclaration, $this>
      */
     public function selfDeclarations(): HasMany

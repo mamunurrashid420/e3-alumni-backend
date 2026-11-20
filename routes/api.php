@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\ScholarshipHolderController;
 use App\Http\Controllers\Api\SelfDeclarationController;
 use App\Http\Controllers\Api\SiteSettingController;
 use App\Http\Controllers\Api\StatsController;
+use App\Http\Controllers\Api\SubCommitteeMemberController;
 use App\Http\Controllers\Api\TokenController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Middleware\OptionalSanctumAuth;
@@ -86,6 +87,7 @@ Route::get('/about/members', [PublicMemberController::class, 'index']);
 Route::get('/about/members/batch-years', [PublicMemberController::class, 'batchYears']);
 Route::get('/about/convening-committee', [ConveningCommitteeMemberController::class, 'index']);
 Route::get('/about/advisory-body', [AdvisoryBodyMemberController::class, 'index'])->middleware(OptionalSanctumAuth::class);
+Route::get('/sub-committees', [SubCommitteeMemberController::class, 'index'])->middleware(OptionalSanctumAuth::class);
 Route::get('/about/executive-committee', [PublicExecutiveCommitteeController::class, 'index'])->middleware(OptionalSanctumAuth::class);
 
 // Committee terms (public: started terms; with auth super_admin sees all)
