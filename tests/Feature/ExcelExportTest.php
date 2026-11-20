@@ -11,6 +11,7 @@ use App\Models\MemberProfile;
 use App\Models\MembershipApplication;
 use App\Models\Payment;
 use App\Models\SubCommitteeMember;
+use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Maatwebsite\Excel\Facades\Excel;
@@ -37,6 +38,7 @@ dataset('export endpoints', [
     'honor board' => ['/api/about/honor-board/export', 'honor-board'],
     'batch representatives' => ['/api/about/batch-representatives/export', 'batch-representatives'],
     'sub-committees' => ['/api/sub-committees/export', 'sub-committees'],
+    'teachers' => ['/api/teachers/export', 'teachers'],
 ]);
 
 /**
@@ -239,5 +241,25 @@ it('exports the shown sub-committee and term with remarks', function () {
             && $rows[0]['Committee'] === 'Sports Affairs Sub-Committee'
             && $rows[0]['Term'] === '2026–2029'
             && $rows[0]['Remarks'] === 'internal';
+    });
+});
+
+it('exports the filtered teachers with private fields', function () {
+    Excel::fake();
+    Teacher::factory()->create(['name' => 'Late Teacher', 'is_deceased' => true, 'remarks' => 'internal', 'father_name' => 'Father']);
+    Teacher::factory()->create(['name' => 'Serving Teacher']);
+
+    $this->actingAs(User::factory()->superAdmin()->create(), 'sanctum')
+        ->get('/api/teachers/export?alive=deceased')
+        ->assertOk();
+
+    Excel::assertDownloaded('teachers-'.now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
+        $rows = exportRows($export);
+
+        return count($rows) === 1
+            && $rows[0]['Name'] === 'Late Teacher'
+            && $rows[0]['Deceased'] === 'Yes'
+            && $rows[0]['Remarks'] === 'internal'
+            && $rows[0]["Father's Name"] === 'Father';
     });
 });

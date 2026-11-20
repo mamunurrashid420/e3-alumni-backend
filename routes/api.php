@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\SelfDeclarationController;
 use App\Http\Controllers\Api\SiteSettingController;
 use App\Http\Controllers\Api\StatsController;
 use App\Http\Controllers\Api\SubCommitteeMemberController;
+use App\Http\Controllers\Api\TeacherController;
 use App\Http\Controllers\Api\TokenController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Middleware\OptionalSanctumAuth;
@@ -56,6 +57,7 @@ Route::middleware(['auth:sanctum', 'super_admin'])->group(function () {
     Route::get('/about/honor-board/export', [HonorBoardEntryController::class, 'export']);
     Route::get('/about/batch-representatives/export', [BatchRepresentativeController::class, 'export']);
     Route::get('/sub-committees/export', [SubCommitteeMemberController::class, 'export']);
+    Route::get('/teachers/export', [TeacherController::class, 'export']);
 });
 
 Route::get('/user', [UserController::class, 'showCurrentUser'])->middleware('auth:sanctum');
@@ -89,6 +91,7 @@ Route::get('/about/members/batch-years', [PublicMemberController::class, 'batchY
 Route::get('/about/convening-committee', [ConveningCommitteeMemberController::class, 'index']);
 Route::get('/about/advisory-body', [AdvisoryBodyMemberController::class, 'index'])->middleware(OptionalSanctumAuth::class);
 Route::get('/sub-committees', [SubCommitteeMemberController::class, 'index'])->middleware(OptionalSanctumAuth::class);
+Route::get('/about/teachers', [TeacherController::class, 'publicIndex']);
 Route::get('/about/executive-committee', [PublicExecutiveCommitteeController::class, 'index'])->middleware(OptionalSanctumAuth::class);
 
 // Committee terms (public: started terms; with auth super_admin sees all)
@@ -222,6 +225,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/sub-committees/reorder', [SubCommitteeMemberController::class, 'reorder']);
         Route::match(['put', 'post'], '/sub-committees/{subCommitteeMember}', [SubCommitteeMemberController::class, 'update'])->whereNumber('subCommitteeMember');
         Route::delete('/sub-committees/{subCommitteeMember}', [SubCommitteeMemberController::class, 'destroy'])->whereNumber('subCommitteeMember');
+
+        Route::get('/teachers', [TeacherController::class, 'index']);
+        Route::post('/teachers', [TeacherController::class, 'store']);
+        Route::post('/teachers/reorder', [TeacherController::class, 'reorder']);
+        Route::match(['put', 'post'], '/teachers/{teacher}', [TeacherController::class, 'update'])->whereNumber('teacher');
+        Route::delete('/teachers/{teacher}', [TeacherController::class, 'destroy'])->whereNumber('teacher');
 
         Route::post('/about/honor-board', [HonorBoardEntryController::class, 'store']);
         Route::get('/about/honor-board/{honorBoardEntry}', [HonorBoardEntryController::class, 'show']);
