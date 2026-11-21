@@ -111,7 +111,7 @@ class EventController extends Controller
             $profile?->jsc_year !== null => 'JSC '.$profile->jsc_year,
             default => null,
         };
-        $profileOccupation = collect([$profile?->profession, $profile?->designation, $profile?->institute_name])
+        $profileOccupation = collect([$profile?->profession, $profile?->designation])
             ->filter(fn (?string $part): bool => filled($part))
             ->implode(', ');
 
@@ -121,7 +121,9 @@ class EventController extends Controller
             'father_name' => $data['father_name'] ?? $profile?->father_name,
             'gender' => $data['gender'] ?? $profile?->gender,
             'phone' => $data['phone'] ?? $user->phone,
-            'address' => $data['address'] ?? $profile?->present_address,
+            'address' => $data['address'] ?? $profile?->permanent_address,
+            'email' => $data['email'] ?? $user->email,
+            'workplace' => $data['workplace'] ?? (filled($profile?->institute_name) ? $profile->institute_name : null),
             'ssc_jsc' => $data['ssc_jsc'] ?? $profileBatch,
             'occupation' => $data['occupation'] ?? ($profileOccupation !== '' ? Str::limit($profileOccupation, 255, '') : null),
             'team_name' => $data['team_name'] ?? null,
@@ -170,6 +172,8 @@ class EventController extends Controller
             'gender' => $data['gender'] ?? null,
             'phone' => $data['phone'],
             'address' => $data['address'],
+            'email' => $data['email'] ?? null,
+            'workplace' => $data['workplace'] ?? null,
             'ssc_jsc' => $data['ssc_jsc'] ?? null,
             'occupation' => $data['occupation'] ?? null,
             'team_name' => $data['team_name'] ?? null,
@@ -260,7 +264,7 @@ class EventController extends Controller
 
     /**
      * Save a priced registration with its fee lines and optional payment document. Fields that do
-     * not belong to the event's form (team fields on gatherings, batch and occupation on
+     * not belong to the event's form (team fields on gatherings, batch, occupation and workplace on
      * competitions) are dropped; gatherings must end up with an SSC/JSC batch.
      *
      * @param  array{lines: list<array<string, mixed>>, total: string, own_amount: string, people: int}  $pricing
@@ -273,6 +277,7 @@ class EventController extends Controller
         if ($event->kind->isCompetition()) {
             $attributes['ssc_jsc'] = null;
             $attributes['occupation'] = null;
+            $attributes['workplace'] = null;
         } else {
             $attributes['team_name'] = null;
             $attributes['team_member_count'] = null;

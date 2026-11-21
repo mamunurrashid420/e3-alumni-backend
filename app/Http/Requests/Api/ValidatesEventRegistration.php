@@ -21,6 +21,8 @@ trait ValidatesEventRegistration
             'gender' => ['nullable', Rule::enum(Gender::class)],
             'ssc_jsc' => ['nullable', 'string', 'regex:/^(SSC|JSC) \d{4}$/'],
             'occupation' => ['nullable', 'string', 'max:255'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'workplace' => ['nullable', 'string', 'max:255'],
             'team_name' => ['nullable', 'string', 'max:255'],
             'team_member_count' => ['nullable', 'integer', 'min:1', 'max:500'],
             'notes' => ['nullable', 'string', 'max:1000'],
@@ -61,6 +63,7 @@ trait ValidatesEventRegistration
         return [
             'ssc_jsc' => 'SSC/JSC batch',
             'team_member_count' => 'total team members',
+            'workplace' => 'institute / workplace',
             'counts.*' => 'count',
         ];
     }

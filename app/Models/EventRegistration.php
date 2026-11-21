@@ -21,6 +21,8 @@ class EventRegistration extends Model
         'gender',
         'phone',
         'address',
+        'email',
+        'workplace',
         'ssc_jsc',
         'occupation',
         'team_name',

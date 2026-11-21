@@ -248,7 +248,10 @@ it('fills member details from the profile', function () {
         'profession' => 'Engineer',
         'designation' => null,
         'institute_name' => 'BUET',
+        'permanent_address' => 'Village Home',
+        'present_address' => 'Dhaka Flat',
     ]);
+    $member->update(['email' => 'member@example.com']);
 
     $this->actingAs($member, 'sanctum')->postJson("/api/events/{$event->id}/register", [])->assertCreated();
 
@@ -256,7 +259,72 @@ it('fills member details from the profile', function () {
     expect($registration->ssc_jsc)->toBe('JSC 2003')
         ->and($registration->father_name)->toBe('Karim')
         ->and($registration->gender)->toBe('FEMALE')
-        ->and($registration->occupation)->toBe('Engineer, BUET');
+        ->and($registration->occupation)->toBe('Engineer')
+        ->and($registration->address)->toBe('Village Home')
+        ->and($registration->email)->toBe('member@example.com')
+        ->and($registration->workplace)->toBe('BUET');
+});
+
+it('leaves workplace and address empty when the profile has none', function () {
+    $event = picnic();
+    $member = memberWithProfile(['ssc_year' => 2005]);
+
+    $this->actingAs($member, 'sanctum')->postJson("/api/events/{$event->id}/register", [])->assertCreated();
+
+    $registration = EventRegistration::firstOrFail();
+    expect($registration->address)->toBeNull()
+        ->and($registration->workplace)->toBeNull();
+});
+
+it('stores email and workplace from a guest', function () {
+    $event = picnic();
+
+    $this->postJson("/api/events/{$event->id}/register-guest", guestForm([
+        'email' => 'rahim@example.com',
+        'workplace' => 'Jahapur School',
+    ]))->assertCreated();
+
+    $registration = EventRegistration::firstOrFail();
+    expect($registration->email)->toBe('rahim@example.com')
+        ->and($registration->workplace)->toBe('Jahapur School');
+});
+
+it('rejects an invalid email', function () {
+    $event = picnic();
+
+    $this->postJson("/api/events/{$event->id}/register-guest", guestForm(['email' => 'not-an-email']))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['email']);
+
+    expect(EventRegistration::count())->toBe(0);
+});
+
+it('drops workplace on competition events', function () {
+    $event = Event::factory()->open()->withFees(200, 300)->create(['kind' => EventKind::Sports])->fresh();
+
+    $this->postJson("/api/events/{$event->id}/register-guest", guestForm([
+        'ssc_jsc' => null,
+        'workplace' => 'X',
+        'email' => 'a@b.com',
+    ]))->assertCreated();
+
+    $registration = EventRegistration::firstOrFail();
+    expect($registration->workplace)->toBeNull()
+        ->and($registration->email)->toBe('a@b.com');
+});
+
+it('returns email and workplace to the admin', function () {
+    $event = picnic();
+    $this->postJson("/api/events/{$event->id}/register-guest", guestForm([
+        'email' => 'rahim@example.com',
+        'workplace' => 'Jahapur School',
+    ]))->assertCreated();
+    $admin = User::factory()->superAdmin()->create();
+
+    $this->actingAs($admin, 'sanctum')->getJson("/api/events/{$event->id}/registrations")
+        ->assertSuccessful()
+        ->assertJsonPath('data.0.email', 'rahim@example.com')
+        ->assertJsonPath('data.0.workplace', 'Jahapur School');
 });
 
 it('requires a member without a batch on the profile to choose one', function () {
@@ -312,10 +380,12 @@ it('cuts a long occupation from the profile to fit', function () {
         'ssc_year' => 2005,
         'profession' => str_repeat('p', 200),
         'designation' => str_repeat('d', 200),
-        'institute_name' => str_repeat('i', 200),
+        'institute_name' => str_repeat('i', 255),
     ]);
 
     $this->actingAs($member, 'sanctum')->postJson("/api/events/{$event->id}/register", [])->assertCreated();
 
-    expect(mb_strlen(EventRegistration::firstOrFail()->occupation))->toBe(255);
+    $registration = EventRegistration::firstOrFail();
+    expect(mb_strlen($registration->occupation))->toBe(255)
+        ->and(mb_strlen($registration->workplace))->toBe(255);
 });

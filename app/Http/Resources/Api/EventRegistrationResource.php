@@ -26,6 +26,8 @@ class EventRegistrationResource extends JsonResource
             'gender' => $this->gender,
             'phone' => $this->phone,
             'address' => $this->address,
+            'email' => $this->email,
+            'workplace' => $this->workplace,
             'ssc_jsc' => $this->ssc_jsc,
             'occupation' => $this->occupation,
             'team_name' => $this->team_name,
