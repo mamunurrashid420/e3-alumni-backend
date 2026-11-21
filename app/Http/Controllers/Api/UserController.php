@@ -224,6 +224,19 @@ class UserController extends Controller
     }
 
     /**
+     * The signed-in member's own printable membership form (photo and signature as data URLs).
+     */
+    public function myRegistrationForm(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user->isMember()) {
+            abort(404, 'Only members have a membership form.');
+        }
+
+        return response()->json(['data' => RegistrationForm::fromMember($user->load('memberProfile'))]);
+    }
+
+    /**
      * Data for the member's printable membership form (photo and signature as data URLs). Super admin only.
      */
     public function registrationForm(Request $request, User $user): JsonResponse

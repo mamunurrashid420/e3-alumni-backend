@@ -115,3 +115,26 @@ it('keeps registration forms admin only', function () {
         ->getJson("/api/members/{$member->id}/registration-form")
         ->assertForbidden();
 });
+
+it('lets a member download their own form', function () {
+    $member = User::factory()->member()->create(['name' => 'Own Form', 'member_id' => 'G-2001-0003']);
+    User::factory()->member()->create(['name' => 'Someone Else']);
+
+    $this->actingAs($member, 'sanctum')
+        ->getJson('/api/user/registration-form')
+        ->assertSuccessful()
+        ->assertJsonPath('data.full_name', 'Own Form')
+        ->assertJsonPath('data.membership_no', 'G-2001-0003');
+});
+
+it('needs a login for the own form', function () {
+    $this->getJson('/api/user/registration-form')->assertUnauthorized();
+});
+
+it('has no own form for a super admin', function () {
+    $admin = User::factory()->superAdmin()->create();
+
+    $this->actingAs($admin, 'sanctum')
+        ->getJson('/api/user/registration-form')
+        ->assertNotFound();
+});
