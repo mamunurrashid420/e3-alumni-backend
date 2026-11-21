@@ -178,6 +178,8 @@ it('exports one count column per fee row', function () {
         'address' => 'Jahapur',
         'ssc_jsc' => 'SSC 2005',
         'father_name' => 'Karim',
+        'email' => 'rahim@example.com',
+        'workplace' => 'Jahapur School',
         'counts' => [$guestId => 2],
     ])->assertCreated();
 
@@ -193,6 +195,10 @@ it('exports one count column per fee row', function () {
             && $rows[0]["Father's Name"] === 'Karim'
             && $rows[0]['SSC/JSC Batch'] === 'SSC 2005'
             && $rows[0]['Total Fees'] === '2000.00'
+            && $rows[0]['Email'] === 'rahim@example.com'
+            && $rows[0]['Workplace'] === 'Jahapur School'
+            && $rows[0]['Permanent Address'] === 'Jahapur'
+            && ! array_key_exists('Address', $rows[0])
             && ! array_key_exists('Guests', $rows[0]);
     });
 });
@@ -332,4 +338,78 @@ it('keeps every export column when headings repeat', function () {
 
         return $row === ['Serial' => 1, 'Serial (2)' => 'S-1', 'Lab: Others' => 'x', 'Lab: Others (2)' => 'y'];
     });
+});
+
+it('exports the souvenir columns in the client order', function () {
+    Excel::fake();
+    $superAdmin = User::factory()->superAdmin()->create();
+    $event = Event::factory()->open()->withFees(500, 1000)->create(['kind' => EventKind::Picnic])->fresh();
+    $this->postJson("/api/events/{$event->id}/register-guest", [
+        'name' => 'Rahim',
+        'father_name' => 'Karim',
+        'ssc_jsc' => 'SSC 2005',
+        'address' => 'Jahapur, Babuganj',
+        'email' => 'rahim@example.com',
+        'phone' => '01711111111',
+        'occupation' => 'Teacher',
+        'workplace' => 'Jahapur School',
+    ])->assertCreated();
+
+    $this->actingAs($superAdmin, 'sanctum')->get("/api/events/{$event->id}/registrations/souvenir-export")->assertOk();
+
+    Excel::assertDownloaded("event-{$event->id}-souvenir-".now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
+        $rows = exportRows($export);
+
+        return $rows[0] === [
+            'Name' => 'Rahim',
+            "Father's Name" => 'Karim',
+            'SSC Batch' => 'SSC 2005',
+            'Permanent Address' => 'Jahapur, Babuganj',
+            'E-mail' => 'rahim@example.com',
+            'Mobile number' => '01711111111',
+            'Occupation' => 'Teacher',
+            'Institute / Workplace Name' => 'Jahapur School',
+        ];
+    });
+});
+
+it('falls back to the member account on old souvenir rows', function () {
+    Excel::fake();
+    $superAdmin = User::factory()->superAdmin()->create();
+    $member = User::factory()->member()->create(['name' => 'Old Member', 'email' => 'old@example.com', 'phone' => '01722222222']);
+    $event = Event::factory()->create();
+    EventRegistration::create(['event_id' => $event->id, 'user_id' => $member->id, 'registered_at' => now()]);
+
+    $this->actingAs($superAdmin, 'sanctum')->get("/api/events/{$event->id}/registrations/souvenir-export")->assertOk();
+
+    Excel::assertDownloaded("event-{$event->id}-souvenir-".now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
+        $row = exportRows($export)[0];
+
+        return $row['Name'] === 'Old Member'
+            && $row['E-mail'] === 'old@example.com'
+            && $row['Mobile number'] === '01722222222';
+    });
+});
+
+it("exports only the selected event's souvenir rows, oldest first", function () {
+    Excel::fake();
+    $superAdmin = User::factory()->superAdmin()->create();
+    $event = Event::factory()->create();
+    $otherEvent = Event::factory()->create();
+    EventRegistration::create(['event_id' => $event->id, 'name' => 'Today', 'registered_at' => now()]);
+    EventRegistration::create(['event_id' => $event->id, 'name' => 'Yesterday', 'registered_at' => now()->subDay()]);
+    EventRegistration::create(['event_id' => $otherEvent->id, 'name' => 'Elsewhere', 'registered_at' => now()]);
+
+    $this->actingAs($superAdmin, 'sanctum')->get("/api/events/{$event->id}/registrations/souvenir-export")->assertOk();
+
+    Excel::assertDownloaded("event-{$event->id}-souvenir-".now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
+        return array_column(exportRows($export), 'Name') === ['Yesterday', 'Today'];
+    });
+});
+
+it('blocks the souvenir export for members', function () {
+    $member = User::factory()->member()->create();
+    $event = Event::factory()->create();
+
+    $this->actingAs($member, 'sanctum')->get("/api/events/{$event->id}/registrations/souvenir-export")->assertForbidden();
 });

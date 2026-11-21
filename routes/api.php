@@ -55,6 +55,7 @@ Route::middleware(['auth:sanctum', 'super_admin'])->group(function () {
     Route::get('/jobs/export', [JobController::class, 'export']);
     Route::get('/events/export', [EventController::class, 'export']);
     Route::get('/events/{event}/registrations/export', [EventController::class, 'exportRegistrations']);
+    Route::get('/events/{event}/registrations/souvenir-export', [EventController::class, 'exportSouvenir']);
     Route::get('/about/convening-committee/export', [ConveningCommitteeMemberController::class, 'export']);
     Route::get('/about/advisory-body/export', [AdvisoryBodyMemberController::class, 'export']);
     Route::get('/executive-committee/export', [ExecutiveCommitteeMemberController::class, 'export']);

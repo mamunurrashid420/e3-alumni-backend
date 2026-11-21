@@ -6,6 +6,7 @@ use App\Enums\EventFeeType;
 use App\Enums\EventStatus;
 use App\Exports\EventRegistrationsExport;
 use App\Exports\EventsExport;
+use App\Exports\EventSouvenirExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StoreEventGuestRegistrationRequest;
 use App\Http\Requests\Api\StoreEventRegistrationRequest;
@@ -462,6 +463,20 @@ class EventController extends Controller
         $query = EventRegistration::query()->where('event_id', $event->id)->with(['user', 'feeLines'])->orderBy('registered_at', 'desc');
 
         return Excel::download(new EventRegistrationsExport($query, $event), 'event-'.$event->id.'-registrations-'.now()->format('Y-m-d').'.xlsx');
+    }
+
+    /**
+     * Export an event's souvenir details (the client's 8 fields), oldest registration first.
+     */
+    public function exportSouvenir(Request $request, Event $event): BinaryFileResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $query = EventRegistration::query()->where('event_id', $event->id)->with('user')->orderBy('registered_at')->orderBy('id');
+
+        return Excel::download(new EventSouvenirExport($query), 'event-'.$event->id.'-souvenir-'.now()->format('Y-m-d').'.xlsx');
     }
 
     /**
