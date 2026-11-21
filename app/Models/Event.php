@@ -55,6 +55,7 @@ class Event extends Model
      */
     protected $fillable = [
         'title',
+        'card_title',
         'description',
         'short_description',
         'location',

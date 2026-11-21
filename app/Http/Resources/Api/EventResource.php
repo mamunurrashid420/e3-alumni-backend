@@ -18,6 +18,7 @@ class EventResource extends JsonResource
         return [
             'id' => $this->id,
             'title' => $this->title,
+            'card_title' => $this->card_title,
             'description' => $this->description,
             'short_description' => $this->short_description,
             'location' => $this->location,

@@ -18,6 +18,7 @@ use App\Models\Event;
 use App\Models\EventFee;
 use App\Models\EventPhoto;
 use App\Models\EventRegistration;
+use App\Services\EventCard;
 use App\Services\EventRegistrationPricing;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -411,6 +412,22 @@ class EventController extends Controller
         $registrations = $query->paginate($request->integer('per_page', 15));
 
         return EventRegistrationResource::collection($registrations)->response();
+    }
+
+    /**
+     * The data for one registration's printable event card (super admin only).
+     */
+    public function card(Request $request, Event $event, EventRegistration $registration, EventCard $card): JsonResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Forbidden.');
+        }
+
+        if ($registration->event_id !== $event->id) {
+            abort(404);
+        }
+
+        return response()->json(['data' => $card->forRegistration($registration)]);
     }
 
     /**

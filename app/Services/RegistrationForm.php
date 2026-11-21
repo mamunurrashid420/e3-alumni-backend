@@ -119,7 +119,7 @@ class RegistrationForm
     /**
      * An image on the public disk as a data URL, or null when it is missing or not an image.
      */
-    private static function dataUrl(?string $path): ?string
+    public static function dataUrl(?string $path): ?string
     {
         if (! $path) {
             return null;

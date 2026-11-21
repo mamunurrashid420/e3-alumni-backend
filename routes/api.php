@@ -306,6 +306,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/events/{event}', [EventController::class, 'update']);
         Route::delete('/events/{event}', [EventController::class, 'destroy']);
         Route::delete('/events/{event}/photos/{eventPhoto}', [EventController::class, 'destroyPhoto']);
+        Route::get('/events/{event}/registrations/{registration}/card', [EventController::class, 'card']);
 
         // Downloads (super admin only)
         Route::post('/downloads', [DownloadController::class, 'store']);

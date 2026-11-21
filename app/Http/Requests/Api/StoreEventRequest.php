@@ -31,6 +31,7 @@ class StoreEventRequest extends FormRequest
             'kind' => ['required', Rule::enum(EventKind::class)],
             ...$this->feeRules('required'),
             'title' => ['required', 'string', 'max:255'],
+            'card_title' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string'],
             'short_description' => ['nullable', 'string', 'max:500'],
             'location' => ['nullable', 'string', 'max:255'],

@@ -31,6 +31,7 @@ class UpdateEventRequest extends FormRequest
             'kind' => ['sometimes', 'required', Rule::enum(EventKind::class)],
             ...$this->feeRules('sometimes'),
             'title' => ['sometimes', 'required', 'string', 'max:255'],
+            'card_title' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string'],
             'short_description' => ['nullable', 'string', 'max:500'],
             'location' => ['nullable', 'string', 'max:255'],
