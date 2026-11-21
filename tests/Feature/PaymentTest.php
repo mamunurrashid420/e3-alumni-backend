@@ -225,3 +225,35 @@ it('forbids non super admin from payments summary', function () {
         ->getJson('/api/payments/summary')
         ->assertForbidden();
 });
+
+it('stores an optional remarks note with the payment', function () {
+    $this->post('/api/payments', guestPaymentPayload(['remarks' => 'Paid on behalf of my brother, SSC 2008.']), ['Accept' => 'application/json'])
+        ->assertCreated()
+        ->assertJsonPath('data.remarks', 'Paid on behalf of my brother, SSC 2008.');
+
+    $this->post('/api/payments', guestPaymentPayload(['remarks' => '']), ['Accept' => 'application/json'])
+        ->assertCreated()
+        ->assertJsonPath('data.remarks', null);
+});
+
+it('limits remarks to 1000 characters', function () {
+    $this->post('/api/payments', guestPaymentPayload(['remarks' => str_repeat('a', 1001)]), ['Accept' => 'application/json'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('remarks');
+});
+
+it('lets an admin edit the remarks', function () {
+    $superAdmin = User::factory()->superAdmin()->create();
+    $payment = Payment::factory()->create(['remarks' => 'Old note']);
+
+    $this->actingAs($superAdmin, 'sanctum')
+        ->putJson("/api/payments/{$payment->id}", ['remarks' => 'Corrected note'])
+        ->assertSuccessful()
+        ->assertJsonPath('data.remarks', 'Corrected note');
+
+    $this->actingAs($superAdmin, 'sanctum')
+        ->putJson("/api/payments/{$payment->id}", ['payment_amount' => 600])
+        ->assertSuccessful();
+
+    expect($payment->fresh()->remarks)->toBe('Corrected note');
+});

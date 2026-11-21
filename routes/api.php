@@ -188,6 +188,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/membership-applications/{membershipApplication}', [MembershipApplicationController::class, 'update']);
         Route::post('/membership-applications/{membershipApplication}/approve', [MembershipApplicationController::class, 'approve']);
         Route::post('/membership-applications/{membershipApplication}/reject', [MembershipApplicationController::class, 'reject']);
+        Route::get('/membership-applications/{membershipApplication}/messages', [MembershipApplicationController::class, 'messages']);
+        Route::post('/membership-applications/{membershipApplication}/messages', [MembershipApplicationController::class, 'sendMessage']);
+        Route::get('/membership-applications/{membershipApplication}/registration-form', [MembershipApplicationController::class, 'registrationForm']);
 
         // Member management routes (super admin only)
         Route::get('/members', [UserController::class, 'index']);
@@ -195,6 +198,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/members/{user}', [UserController::class, 'update']);
         Route::put('/members/{user}/profile', [UserController::class, 'updateMemberProfileForMember']);
         Route::post('/members/{user}/resend-sms', [UserController::class, 'resendSms']);
+        Route::get('/members/{user}/registration-form', [UserController::class, 'registrationForm']);
         Route::post('/members/{user}/renew-membership', [UserController::class, 'renewMembership']);
         Route::post('/members/{user}/disable', [UserController::class, 'disable']);
         Route::post('/members/{user}/enable', [UserController::class, 'enable']);

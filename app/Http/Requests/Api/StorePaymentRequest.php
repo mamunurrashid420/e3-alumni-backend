@@ -48,6 +48,7 @@ class StorePaymentRequest extends FormRequest
             ],
             'payment_method' => ['required', 'string'],
             'payment_amount' => ['required', 'numeric', 'min:0'],
+            'remarks' => ['nullable', 'string', 'max:1000'],
             'payment_proof_file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
         ];
     }

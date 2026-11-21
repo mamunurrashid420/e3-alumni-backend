@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\ApplicantMessageKind;
 use App\Enums\MembershipApplicationStatus;
 use App\Exports\MembershipApplicationsExport;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\RejectMembershipApplicationRequest;
+use App\Http\Requests\Api\StoreApplicantMessageRequest;
 use App\Http\Requests\Api\StoreMembershipApplicationRequest;
 use App\Http\Requests\Api\UpdateMembershipApplicationRequest;
+use App\Http\Resources\Api\MembershipApplicationMessageResource;
 use App\Http\Resources\Api\MembershipApplicationResource;
 use App\Mail\MembershipApprovedMail;
 use App\Models\MemberProfile;
@@ -14,16 +18,20 @@ use App\Models\MembershipApplication;
 use App\Models\User;
 use App\Notifications\MembershipApprovedSms;
 use App\PrimaryMemberType;
+use App\Services\ApplicantMessenger;
+use App\Services\RegistrationForm;
 use App\UserRole;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Throwable;
 
 class MembershipApplicationController extends Controller
 {
@@ -301,9 +309,14 @@ class MembershipApplicationController extends Controller
             }
         }
 
-        // Send credentials via email if available
+        // Send credentials via email if available. A mail failure (e.g. wrong SMTP settings) must not
+        // stop the SMS below: the account already exists and the SMS carries the password.
         if ($user->email) {
-            Mail::to($user->email)->send(new MembershipApprovedMail($user, $password, $memberId));
+            try {
+                Mail::to($user->email)->send(new MembershipApprovedMail($user, $password, $memberId));
+            } catch (Throwable $e) {
+                report($e);
+            }
         }
 
         // Always send SMS notification if phone number is available
@@ -325,9 +338,9 @@ class MembershipApplicationController extends Controller
     }
 
     /**
-     * Reject the membership application.
+     * Reject the membership application and, unless told not to, tell the applicant by SMS and email.
      */
-    public function reject(Request $request, MembershipApplication $membershipApplication): JsonResponse
+    public function reject(Request $request, RejectMembershipApplicationRequest $rejectRequest, MembershipApplication $membershipApplication, ApplicantMessenger $messenger): JsonResponse
     {
         if (! $request->user() || ! $request->user()->isSuperAdmin()) {
             abort(403, 'Unauthorized action.');
@@ -345,10 +358,68 @@ class MembershipApplicationController extends Controller
             'approved_at' => now(),
         ]);
 
+        $sent = null;
+        if ($rejectRequest->boolean('notify', true)) {
+            $sent = $messenger->send(
+                $membershipApplication,
+                ApplicantMessageKind::Rejection,
+                $rejectRequest->validated('reason'),
+                $request->user(),
+            );
+        }
+
         return response()->json([
             'message' => 'Application rejected successfully.',
             'application' => new MembershipApplicationResource($membershipApplication),
+            'applicant_message' => $sent ? new MembershipApplicationMessageResource($sent->load('sender')) : null,
         ]);
+    }
+
+    /**
+     * Messages sent to the applicant, newest first.
+     */
+    public function messages(Request $request, MembershipApplication $membershipApplication): AnonymousResourceCollection
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        return MembershipApplicationMessageResource::collection(
+            $membershipApplication->messages()->with('sender')->get()
+        );
+    }
+
+    /**
+     * Send the applicant a message (missing information, an update) by SMS and email. Status is unchanged.
+     */
+    public function sendMessage(Request $request, StoreApplicantMessageRequest $messageRequest, MembershipApplication $membershipApplication, ApplicantMessenger $messenger): JsonResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $message = $messenger->send(
+            $membershipApplication,
+            ApplicantMessageKind::Info,
+            $messageRequest->validated('body'),
+            $request->user(),
+        );
+
+        return (new MembershipApplicationMessageResource($message->load('sender')))
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    /**
+     * Data for the printable membership form (photo and signature as data URLs).
+     */
+    public function registrationForm(Request $request, MembershipApplication $membershipApplication): JsonResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        return response()->json(['data' => RegistrationForm::fromApplication($membershipApplication)]);
     }
 
     /**

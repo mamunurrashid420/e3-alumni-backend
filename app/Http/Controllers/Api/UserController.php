@@ -14,6 +14,7 @@ use App\Models\MemberProfile;
 use App\Models\User;
 use App\Notifications\MembershipApprovedSms;
 use App\PrimaryMemberType;
+use App\Services\RegistrationForm;
 use App\UserRole;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -220,6 +221,21 @@ class UserController extends Controller
         return response()->json([
             'message' => 'SMS sent successfully.',
         ]);
+    }
+
+    /**
+     * Data for the member's printable membership form (photo and signature as data URLs). Super admin only.
+     */
+    public function registrationForm(Request $request, User $user): JsonResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+        if (! $user->isMember()) {
+            abort(404, 'Member not found.');
+        }
+
+        return response()->json(['data' => RegistrationForm::fromMember($user->load('memberProfile'))]);
     }
 
     /**

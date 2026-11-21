@@ -8,13 +8,15 @@ use App\Enums\MembershipApplicationStatus;
 use App\Enums\StudentshipProofType;
 use App\Enums\TShirtSize;
 use App\PrimaryMemberType;
+use Database\Factories\MembershipApplicationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class MembershipApplication extends Model
 {
-    /** @use HasFactory<\Database\Factories\MembershipApplicationFactory> */
+    /** @use HasFactory<MembershipApplicationFactory> */
     use HasFactory;
 
     /**
@@ -84,6 +86,16 @@ class MembershipApplication extends Model
     public function approvedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    /**
+     * Messages admins sent to the applicant, newest first.
+     *
+     * @return HasMany<MembershipApplicationMessage, $this>
+     */
+    public function messages(): HasMany
+    {
+        return $this->hasMany(MembershipApplicationMessage::class)->latest()->latest('id');
     }
 
     /**

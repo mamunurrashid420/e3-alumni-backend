@@ -24,6 +24,7 @@ class PaymentResource extends JsonResource
             'payment_purpose' => $this->payment_purpose?->value,
             'payment_purpose_details' => $this->payment_purpose_details,
             'payment_amount' => $this->payment_amount,
+            'remarks' => $this->remarks,
             'payment_proof_file' => $this->payment_proof_file ? Storage::disk('public')->url($this->payment_proof_file) : null,
             'receipt_file' => $this->receipt_file ? Storage::disk('public')->url($this->receipt_file) : null,
             'status' => $this->status?->value,

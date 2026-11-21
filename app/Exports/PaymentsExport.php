@@ -25,6 +25,7 @@ class PaymentsExport extends AdminListExport
             'Purpose Details' => fn (Payment $r): mixed => $r->payment_purpose_details,
             'Method' => fn (Payment $r): mixed => $r->payment_method,
             'Amount' => fn (Payment $r): mixed => $r->payment_amount,
+            'Remarks' => fn (Payment $r): mixed => $r->remarks,
             'Submitted At' => fn (Payment $r): mixed => $r->created_at,
             'Approved By' => fn (Payment $r): mixed => $r->approvedBy?->name,
             'Approved At' => fn (Payment $r): mixed => $r->approved_at,

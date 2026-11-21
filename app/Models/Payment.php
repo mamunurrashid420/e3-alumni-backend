@@ -29,6 +29,7 @@ class Payment extends Model
         'payment_purpose_details',
         'payment_method',
         'payment_amount',
+        'remarks',
         'payment_proof_file',
         'receipt_file',
         'status',

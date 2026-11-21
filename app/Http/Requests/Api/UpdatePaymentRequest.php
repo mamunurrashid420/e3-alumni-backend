@@ -40,6 +40,7 @@ class UpdatePaymentRequest extends FormRequest
             ],
             'payment_method' => ['sometimes', 'required', 'string'],
             'payment_amount' => ['sometimes', 'required', 'numeric', 'min:0'],
+            'remarks' => ['nullable', 'string', 'max:1000'],
             'payment_proof_file' => ['sometimes', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
         ];
     }
