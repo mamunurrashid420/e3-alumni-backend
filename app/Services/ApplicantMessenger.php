@@ -71,7 +71,8 @@ class ApplicantMessenger
 
     private function sendSms(MembershipApplication $application, string $text): MessageDeliveryStatus
     {
-        if (blank($application->mobile_number)) {
+        // Applicants living abroad are contacted by email only.
+        if (blank($application->mobile_number) || $application->lives_abroad) {
             return MessageDeliveryStatus::Skipped;
         }
 

@@ -33,6 +33,8 @@ class User extends Authenticatable
         'name',
         'email',
         'phone',
+        'lives_abroad',
+        'foreign_phone',
         'password',
         'role',
         'primary_member_type',
@@ -65,6 +67,7 @@ class User extends Authenticatable
             'membership_expires_at' => 'datetime',
             'membership_renewed_at' => 'datetime',
             'disabled_at' => 'datetime',
+            'lives_abroad' => 'boolean',
             'password' => 'hashed',
             'role' => UserRole::class,
             'primary_member_type' => PrimaryMemberType::class,
@@ -208,6 +211,14 @@ class User extends Authenticatable
     public function hasPhone(): bool
     {
         return ! empty($this->phone);
+    }
+
+    /**
+     * Whether this member should get SMS. Members living abroad are reached by email only.
+     */
+    public function receivesSms(): bool
+    {
+        return ! $this->lives_abroad;
     }
 
     /**

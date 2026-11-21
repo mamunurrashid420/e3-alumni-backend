@@ -19,6 +19,8 @@ class UserResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'phone' => $this->phone,
+            'lives_abroad' => (bool) $this->lives_abroad,
+            'foreign_phone' => $this->foreign_phone,
             'role' => $this->role?->value,
             'primary_member_type' => $this->primary_member_type?->value,
             'secondary_member_type' => $this->whenLoaded('secondaryMemberType', function () {

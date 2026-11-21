@@ -40,6 +40,8 @@ class MembershipApplication extends Model
         'permanent_address',
         'email',
         'mobile_number',
+        'lives_abroad',
+        'foreign_phone',
         'profession',
         'designation',
         'institute_name',
@@ -77,6 +79,7 @@ class MembershipApplication extends Model
             'yearly_fee' => 'decimal:2',
             'total_paid_amount' => 'decimal:2',
             'approved_at' => 'datetime',
+            'lives_abroad' => 'boolean',
         ];
     }
 

@@ -116,6 +116,22 @@ class Payment extends Model
     }
 
     /**
+     * The member this payment was made for, matched by member ID (null for non-member payments).
+     */
+    public function member(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'member_id', 'member_id');
+    }
+
+    /**
+     * Whether the payment-approved SMS should go out: not when the member lives abroad (email only).
+     */
+    public function receivesSms(): bool
+    {
+        return $this->member?->receivesSms() ?? true;
+    }
+
+    /**
      * Route notifications for the SMS channel (payee mobile number).
      */
     public function routeNotificationForSms(): ?string

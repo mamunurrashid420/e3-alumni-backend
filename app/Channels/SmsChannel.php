@@ -9,19 +9,22 @@ class SmsChannel
 {
     public function __construct(
         protected SmsService $smsService
-    ) {
-    }
+    ) {}
 
     /**
      * Send the given notification.
      *
      * @param  mixed  $notifiable
-     * @param  \Illuminate\Notifications\Notification  $notification
      * @return void
      */
     public function send($notifiable, Notification $notification)
     {
-        if (!method_exists($notification, 'toSms')) {
+        if (! method_exists($notification, 'toSms')) {
+            return;
+        }
+
+        // Members living abroad are reached by email only.
+        if (method_exists($notifiable, 'receivesSms') && ! $notifiable->receivesSms()) {
             return;
         }
 

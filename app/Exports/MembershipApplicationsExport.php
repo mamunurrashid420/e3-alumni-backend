@@ -31,6 +31,8 @@ class MembershipApplicationsExport extends AdminListExport
             'Permanent Address' => fn (MembershipApplication $r): mixed => $r->permanent_address,
             'Email' => fn (MembershipApplication $r): mixed => $r->email,
             'Mobile' => fn (MembershipApplication $r): mixed => $r->mobile_number,
+            'Lives Abroad' => fn (MembershipApplication $r): mixed => $r->lives_abroad ? 'Yes' : 'No',
+            'Foreign Number' => fn (MembershipApplication $r): mixed => $r->foreign_phone,
             'Profession' => fn (MembershipApplication $r): mixed => $r->profession,
             'Designation' => fn (MembershipApplication $r): mixed => $r->designation,
             'Institute/Workplace' => fn (MembershipApplication $r): mixed => $r->institute_name,

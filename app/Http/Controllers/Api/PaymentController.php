@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StorePaymentRequest;
 use App\Http\Requests\Api\UpdatePaymentRequest;
 use App\Http\Resources\Api\PaymentResource;
+use App\Mail\MemberMessageMail;
 use App\Models\MembershipApplication;
 use App\Models\Payment;
 use App\Models\User;
@@ -18,10 +19,12 @@ use App\Services\MoneyReceiptService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Throwable;
 
 class PaymentController extends Controller
 {
@@ -237,8 +240,19 @@ class PaymentController extends Controller
             'receipt_file' => $receiptPath,
         ]);
 
-        if ($payment->mobile_number) {
-            $payment->notify(new PaymentApprovedSms($payment));
+        $notice = new PaymentApprovedSms($payment);
+        if (! $payment->receivesSms()) {
+            // The member lives abroad: email instead of SMS, sent right away (no queue worker in production).
+            $email = $payment->member?->email;
+            if ($email) {
+                try {
+                    Mail::to($email)->send(new MemberMessageMail('Your JSSAA payment has been approved', $notice->toSms($payment)));
+                } catch (Throwable $e) {
+                    report($e);
+                }
+            }
+        } elseif ($payment->mobile_number) {
+            $payment->notify($notice);
         }
 
         return response()->json([

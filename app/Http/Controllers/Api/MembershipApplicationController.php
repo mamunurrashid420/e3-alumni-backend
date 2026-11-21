@@ -256,6 +256,8 @@ class MembershipApplicationController extends Controller
             'name' => $membershipApplication->full_name,
             'email' => $membershipApplication->email, // Can be null
             'phone' => $membershipApplication->mobile_number, // Always set from application
+            'lives_abroad' => $membershipApplication->lives_abroad,
+            'foreign_phone' => $membershipApplication->foreign_phone,
             'password' => Hash::make($password),
             'role' => UserRole::Member,
             'primary_member_type' => $membershipApplication->membership_type,
@@ -319,8 +321,8 @@ class MembershipApplicationController extends Controller
             }
         }
 
-        // Always send SMS notification if phone number is available
-        if ($user->phone) {
+        // SMS goes to every member with a phone except those living abroad (email only; SmsChannel skips them).
+        if ($user->phone && $user->receivesSms()) {
             $user->notify(new MembershipApprovedSms($password, $memberId));
         }
 

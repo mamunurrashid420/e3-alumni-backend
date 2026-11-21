@@ -6,13 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\ChangePasswordRequest;
 use App\Http\Requests\Api\ForgotPasswordRequest;
 use App\Http\Requests\Api\ResetPasswordRequest;
+use App\Mail\MemberMessageMail;
 use App\Models\User;
 use App\Notifications\PasswordResetCodeSms;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class PasswordController extends Controller
 {
@@ -32,13 +35,14 @@ class PasswordController extends Controller
     private const MAX_CODE_ATTEMPTS = 5;
 
     /**
-     * Text a reset code to a member. Always answers the same way so it never reveals whether an account exists.
+     * Send a reset code to a member: by SMS, or by email for members living abroad. Always answers the same
+     * way so it never reveals whether an account exists.
      */
     public function forgot(ForgotPasswordRequest $request): JsonResponse
     {
         $user = User::findByEmailOrPhone($request->string('email_or_phone')->toString());
 
-        if ($user && $this->canResetBySms($user) && $this->takeSmsAllowance($user)) {
+        if ($user && $this->canResetByCode($user) && $this->takeSmsAllowance($user)) {
             $code = (string) random_int(100000, 999999);
 
             $user->passwordResetCode()->updateOrCreate([], [
@@ -47,11 +51,11 @@ class PasswordController extends Controller
                 'expires_at' => now()->addMinutes(self::CODE_TTL_MINUTES),
             ]);
 
-            $user->notify(new PasswordResetCodeSms($code));
+            $this->deliverCode($user, $code);
         }
 
         return response()->json([
-            'message' => 'If an account matches, a code has been sent to its registered phone.',
+            'message' => 'If an account matches, a code has been sent to its registered phone or email.',
         ]);
     }
 
@@ -137,9 +141,37 @@ class PasswordController extends Controller
         ]);
     }
 
-    private function canResetBySms(User $user): bool
+    /**
+     * Members get the code by SMS; members living abroad get it by email, so they need an email address.
+     */
+    private function canResetByCode(User $user): bool
     {
-        return $user->isMember() && ! $user->isDisabled() && $user->hasPhone();
+        if (! $user->isMember() || $user->isDisabled()) {
+            return false;
+        }
+
+        return $user->receivesSms() ? $user->hasPhone() : $user->hasEmail();
+    }
+
+    /**
+     * Send the code right away (never queued, so it is never stored). A mail failure is reported, not shown,
+     * so the reply still never reveals whether the account exists.
+     */
+    private function deliverCode(User $user, string $code): void
+    {
+        $notification = new PasswordResetCodeSms($code);
+
+        if ($user->receivesSms()) {
+            $user->notify($notification);
+
+            return;
+        }
+
+        try {
+            Mail::to($user->email)->send(new MemberMessageMail('Your JSSAA password reset code', $notification->toSms($user)));
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /**

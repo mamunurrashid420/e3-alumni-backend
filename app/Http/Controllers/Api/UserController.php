@@ -10,6 +10,7 @@ use App\Http\Requests\Api\UpdateMemberRequest;
 use App\Http\Requests\Api\UpdateProfileRequest;
 use App\Http\Resources\Api\MemberProfileResource;
 use App\Http\Resources\Api\UserResource;
+use App\Mail\MembershipApprovedMail;
 use App\Models\MemberProfile;
 use App\Models\User;
 use App\Notifications\MembershipApprovedSms;
@@ -20,10 +21,12 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Throwable;
 
 class UserController extends Controller
 {
@@ -194,12 +197,41 @@ class UserController extends Controller
     }
 
     /**
-     * Resend credentials via SMS to the specified member.
+     * Reset and resend a member's credentials: by SMS, or by email for members living abroad.
      */
     public function resendSms(Request $request, User $user): JsonResponse
     {
         if (! $request->user() || ! $request->user()->isSuperAdmin()) {
             abort(403, 'Unauthorized action.');
+        }
+
+        // Generate random 8-digit numerical password
+        $password = (string) random_int(10000000, 99999999);
+
+        // Members living abroad get their credentials by email only. The password changes only once the email
+        // has gone, so a broken mail setup never locks the member out.
+        if (! $user->receivesSms()) {
+            if (! $user->email) {
+                return response()->json([
+                    'message' => 'This member lives abroad and has no email address. Add one first.',
+                ], 422);
+            }
+
+            try {
+                Mail::to($user->email)->send(new MembershipApprovedMail($user, $password, (string) $user->member_id));
+            } catch (Throwable $e) {
+                report($e);
+
+                return response()->json([
+                    'message' => 'The email could not be sent, so the password was not changed. Check the mail settings.',
+                ], 502);
+            }
+
+            $user->update(['password' => Hash::make($password)]);
+
+            return response()->json([
+                'message' => 'Credentials emailed successfully.',
+            ]);
         }
 
         if (! $user->phone) {
@@ -208,10 +240,6 @@ class UserController extends Controller
             ], 422);
         }
 
-        // Generate random 8-digit numerical password
-        $password = (string) random_int(10000000, 99999999);
-
-        // Optionally reset password if we want to ensure they can login with it
         $user->update([
             'password' => Hash::make($password),
         ]);

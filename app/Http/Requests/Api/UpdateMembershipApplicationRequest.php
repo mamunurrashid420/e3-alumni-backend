@@ -9,12 +9,22 @@ use Illuminate\Validation\Rule;
 
 class UpdateMembershipApplicationRequest extends FormRequest
 {
+    use ValidatesAbroadContact;
+
     /**
      * Determine if the user is authorized to make this request.
      */
     public function authorize(): bool
     {
         return true;
+    }
+
+    /**
+     * Fields the request leaves out keep their stored values for the abroad checks.
+     */
+    protected function prepareForValidation(): void
+    {
+        $this->prepareAbroadContact($this->route('membershipApplication'));
     }
 
     /**
@@ -38,7 +48,7 @@ class UpdateMembershipApplicationRequest extends FormRequest
             'highest_educational_degree' => ['nullable', 'string', 'max:255'],
             'present_address' => ['sometimes', 'required', 'string'],
             'permanent_address' => ['sometimes', 'required', 'string'],
-            'email' => ['nullable', 'string', 'email', 'max:255'],
+            'email' => ['required_if_accepted:lives_abroad', 'nullable', 'string', 'email', 'max:255'],
             'mobile_number' => ['sometimes', 'required', 'string', 'max:20'],
             'profession' => ['sometimes', 'required', 'string', 'max:255'],
             'designation' => ['nullable', 'string', 'max:255'],
@@ -51,6 +61,15 @@ class UpdateMembershipApplicationRequest extends FormRequest
             'receipt_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
             'signature' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
+            ...$this->abroadContactRules(),
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return $this->abroadContactMessages();
     }
 }

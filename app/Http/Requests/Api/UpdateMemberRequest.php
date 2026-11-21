@@ -2,11 +2,14 @@
 
 namespace App\Http\Requests\Api;
 
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateMemberRequest extends FormRequest
 {
+    use ValidatesAbroadContact;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -28,12 +31,14 @@ class UpdateMemberRequest extends FormRequest
             }
             $this->merge(['phone' => $phone]);
         }
+
+        $this->prepareAbroadContact($this->route('user'));
     }
 
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
@@ -42,6 +47,7 @@ class UpdateMemberRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => [
+                'required_if_accepted:lives_abroad',
                 'nullable',
                 'string',
                 'email',
@@ -54,6 +60,15 @@ class UpdateMemberRequest extends FormRequest
                 'size:11',
                 Rule::unique('users', 'phone')->ignore($member->id),
             ],
+            ...$this->abroadContactRules(),
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return $this->abroadContactMessages();
     }
 }

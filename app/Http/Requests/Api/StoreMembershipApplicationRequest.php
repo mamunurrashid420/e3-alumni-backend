@@ -9,6 +9,8 @@ use Illuminate\Validation\Rule;
 
 class StoreMembershipApplicationRequest extends FormRequest
 {
+    use ValidatesAbroadContact;
+
     /**
      * SSC/JSC batch years offered on the public membership form (kept in step with the frontend's year lists).
      */
@@ -45,6 +47,8 @@ class StoreMembershipApplicationRequest extends FormRequest
                 'mobile_number' => $mobile,
             ]);
         }
+
+        $this->prepareAbroadContact();
     }
 
     /**
@@ -67,6 +71,7 @@ class StoreMembershipApplicationRequest extends FormRequest
             'present_address' => ['required', 'string'],
             'permanent_address' => ['required', 'string'],
             'email' => [
+                'required_if_accepted:lives_abroad',
                 'nullable',
                 'string',
                 'email',
@@ -97,6 +102,15 @@ class StoreMembershipApplicationRequest extends FormRequest
             'receipt_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             'photo' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
             'signature' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
+            ...$this->abroadContactRules(),
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return $this->abroadContactMessages();
     }
 }

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Notification;
 
 uses(RefreshDatabase::class);
 
-const GENERIC_FORGOT_RESPONSE = ['message' => 'If an account matches, a code has been sent to its registered phone.'];
+const GENERIC_FORGOT_RESPONSE = ['message' => 'If an account matches, a code has been sent to its registered phone or email.'];
 
 beforeEach(function () {
     Notification::fake();

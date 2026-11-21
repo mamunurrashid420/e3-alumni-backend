@@ -21,6 +21,8 @@ class MembersExport extends AdminListExport
             'Name (Bangla)' => fn (User $r): mixed => $r->memberProfile?->name_bangla,
             'Email' => fn (User $r): mixed => $r->email,
             'Phone' => fn (User $r): mixed => $r->phone,
+            'Lives Abroad' => fn (User $r): mixed => $r->lives_abroad ? 'Yes' : 'No',
+            'Foreign Number' => fn (User $r): mixed => $r->foreign_phone,
             'Membership Type' => fn (User $r): mixed => $r->primary_member_type,
             'Current Post' => fn (User $r): mixed => $r->currentCommitteeEntries->map(fn ($entry) => $entry->memberType?->name)->filter()->implode(', '),
             'Account' => fn (User $r): mixed => $r->disabled_at ? 'Disabled' : 'Active',

@@ -32,6 +32,8 @@ class MembershipApplicationResource extends JsonResource
             'permanent_address' => $this->permanent_address,
             'email' => $this->email,
             'mobile_number' => $this->mobile_number,
+            'lives_abroad' => (bool) $this->lives_abroad,
+            'foreign_phone' => $this->foreign_phone,
             'profession' => $this->profession,
             'designation' => $this->designation,
             'institute_name' => $this->institute_name,
