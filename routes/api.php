@@ -118,6 +118,7 @@ Route::get('/homepage', [HomepageController::class, 'index'])->middleware(Option
 
 // Homepage program cards (public: visible only; with auth super_admin sees all)
 Route::get('/programs', [ProgramController::class, 'index'])->middleware(OptionalSanctumAuth::class);
+Route::get('/programs/{program}', [ProgramController::class, 'show'])->middleware(OptionalSanctumAuth::class);
 
 // Constitution pages tree (public: visible only; with auth super_admin sees all)
 Route::get('/constitution-pages', [ConstitutionPageController::class, 'index'])->middleware(OptionalSanctumAuth::class);

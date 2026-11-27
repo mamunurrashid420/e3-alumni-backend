@@ -35,6 +35,20 @@ class ProgramController extends Controller
     }
 
     /**
+     * One program for its public page (a hidden one only for a super admin).
+     */
+    public function show(Request $request, Program $program): JsonResponse
+    {
+        if (! $program->is_visible && ! $request->user()?->isSuperAdmin()) {
+            abort(404);
+        }
+
+        return response()->json([
+            'data' => new ProgramResource($program),
+        ]);
+    }
+
+    /**
      * Store a new program at the end of the list (super admin only).
      */
     public function store(StoreProgramRequest $request): JsonResponse

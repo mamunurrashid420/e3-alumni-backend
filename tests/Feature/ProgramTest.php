@@ -211,3 +211,28 @@ it('rejects a reorder whose ids are not a plain list', function () {
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['ids']);
 });
+
+it('shows a visible program', function () {
+    $program = Program::factory()->create(['title' => 'Debate Club', 'details' => '<p>More</p>']);
+
+    $this->getJson("/api/programs/{$program->id}")
+        ->assertOk()
+        ->assertJsonPath('data.title', 'Debate Club')
+        ->assertJsonPath('data.details', '<p>More</p>');
+});
+
+it('hides a hidden program except from a super admin', function () {
+    $program = Program::factory()->create(['is_visible' => false]);
+
+    $this->getJson("/api/programs/{$program->id}")->assertNotFound();
+
+    $member = User::factory()->member()->create();
+    $this->actingAs($member, 'sanctum')->getJson("/api/programs/{$program->id}")->assertNotFound();
+
+    $admin = User::factory()->superAdmin()->create();
+    $this->actingAs($admin, 'sanctum')->getJson("/api/programs/{$program->id}")->assertOk();
+});
+
+it('returns 404 for an unknown program', function () {
+    $this->getJson('/api/programs/999999')->assertNotFound();
+});
