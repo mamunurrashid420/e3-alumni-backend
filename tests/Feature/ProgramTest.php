@@ -236,3 +236,7 @@ it('hides a hidden program except from a super admin', function () {
 it('returns 404 for an unknown program', function () {
     $this->getJson('/api/programs/999999')->assertNotFound();
 });
+
+it('returns 404 for a non-numeric program id', function () {
+    $this->getJson('/api/programs/abc')->assertNotFound();
+});

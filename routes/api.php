@@ -118,7 +118,7 @@ Route::get('/homepage', [HomepageController::class, 'index'])->middleware(Option
 
 // Homepage program cards (public: visible only; with auth super_admin sees all)
 Route::get('/programs', [ProgramController::class, 'index'])->middleware(OptionalSanctumAuth::class);
-Route::get('/programs/{program}', [ProgramController::class, 'show'])->middleware(OptionalSanctumAuth::class);
+Route::get('/programs/{program}', [ProgramController::class, 'show'])->whereNumber('program')->middleware(OptionalSanctumAuth::class);
 
 // Constitution pages tree (public: visible only; with auth super_admin sees all)
 Route::get('/constitution-pages', [ConstitutionPageController::class, 'index'])->middleware(OptionalSanctumAuth::class);
@@ -327,8 +327,8 @@ Route::middleware('auth:sanctum')->group(function () {
         // Programs (super admin only). Reorder is registered before /programs/{program}.
         Route::post('/programs/reorder', [ProgramController::class, 'reorder']);
         Route::post('/programs', [ProgramController::class, 'store']);
-        Route::match(['put', 'post'], '/programs/{program}', [ProgramController::class, 'update']);
-        Route::delete('/programs/{program}', [ProgramController::class, 'destroy']);
+        Route::match(['put', 'post'], '/programs/{program}', [ProgramController::class, 'update'])->whereNumber('program');
+        Route::delete('/programs/{program}', [ProgramController::class, 'destroy'])->whereNumber('program');
 
         // Constitution pages (super admin only)
         Route::post('/constitution-pages/reorder', [ConstitutionPageController::class, 'reorder']);
