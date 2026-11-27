@@ -44,6 +44,7 @@ class UpdateMemberProfileRequest extends FormRequest
             'blood_group' => ['nullable', 'string', 'max:20'],
             'comments' => ['nullable', 'string', 'max:2000'],
             'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'signature' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
         ];
     }
 

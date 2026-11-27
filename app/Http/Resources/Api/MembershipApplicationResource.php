@@ -50,6 +50,7 @@ class MembershipApplicationResource extends JsonResource
             'status' => $this->status?->value,
             'approved_by' => $this->approved_by,
             'approved_at' => $this->approved_at?->toIso8601String(),
+            'member_user_id' => $this->when($this->resource->hasAttribute('member_user_id'), fn () => $this->resource->getAttribute('member_user_id')),
             'created_at' => $this->created_at->toIso8601String(),
             'updated_at' => $this->updated_at->toIso8601String(),
         ];

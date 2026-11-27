@@ -388,3 +388,62 @@ it('lets an admin keep a wide year range when editing a member profile', functio
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['ssc_year']);
 });
+
+it('lets an admin replace a member photo and signature', function () {
+    Storage::fake('public');
+    $admin = User::factory()->superAdmin()->create();
+    $user = User::factory()->member()->create();
+    $oldPhoto = MemberProfile::STORAGE_DIR.'/'.$user->id.'/photo.jpg';
+    $oldSignature = MemberProfile::STORAGE_DIR.'/'.$user->id.'/signature.png';
+    Storage::disk('public')->put($oldPhoto, 'old');
+    Storage::disk('public')->put($oldSignature, 'old');
+    MemberProfile::create(['user_id' => $user->id, 'photo' => $oldPhoto, 'signature' => $oldSignature]);
+
+    $response = $this->actingAs($admin, 'sanctum')
+        ->post("/api/members/{$user->id}/profile", [
+            '_method' => 'PUT',
+            'profession' => 'Engineer',
+            'photo' => UploadedFile::fake()->image('new.jpg'),
+            'signature' => UploadedFile::fake()->image('sig.png'),
+        ], ['Accept' => 'application/json']);
+
+    $response->assertSuccessful();
+    $profile = $user->memberProfile()->first();
+    expect($profile->profession)->toBe('Engineer')
+        ->and($profile->photo)->toStartWith(MemberProfile::STORAGE_DIR.'/'.$user->id.'/photo_')
+        ->and($profile->signature)->toStartWith(MemberProfile::STORAGE_DIR.'/'.$user->id.'/signature_');
+    Storage::disk('public')->assertExists([$profile->photo, $profile->signature]);
+    Storage::disk('public')->assertMissing([$oldPhoto, $oldSignature]);
+    expect($response->json('data.profile.signature'))->toContain('/signature_');
+});
+
+it('keeps member files when an admin edits only text fields', function () {
+    Storage::fake('public');
+    $admin = User::factory()->superAdmin()->create();
+    $user = User::factory()->member()->create();
+    $photo = MemberProfile::STORAGE_DIR.'/'.$user->id.'/photo.jpg';
+    Storage::disk('public')->put($photo, 'kept');
+    MemberProfile::create(['user_id' => $user->id, 'photo' => $photo]);
+
+    $this->actingAs($admin, 'sanctum')
+        ->putJson("/api/members/{$user->id}/profile", ['profession' => 'Teacher'])
+        ->assertSuccessful();
+
+    expect($user->memberProfile()->first()->photo)->toBe($photo);
+    Storage::disk('public')->assertExists($photo);
+});
+
+it('ignores a signature upload from the member themselves', function () {
+    Storage::fake('public');
+    $user = User::factory()->member()->create();
+    MemberProfile::create(['user_id' => $user->id, 'signature' => 'member-profiles/x/signature.png']);
+
+    $this->actingAs($user, 'sanctum')
+        ->post('/api/user/profile', [
+            '_method' => 'PUT',
+            'signature' => UploadedFile::fake()->image('sig.png'),
+        ], ['Accept' => 'application/json'])
+        ->assertSuccessful();
+
+    expect($user->memberProfile()->first()->signature)->toBe('member-profiles/x/signature.png');
+});

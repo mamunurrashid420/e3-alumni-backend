@@ -138,6 +138,8 @@ class MembershipApplicationController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
+        $membershipApplication->setAttribute('member_user_id', $this->memberUserIdFor($membershipApplication));
+
         return (new MembershipApplicationResource($membershipApplication))->response();
     }
 
@@ -148,6 +150,12 @@ class MembershipApplicationController extends Controller
     {
         if (! $request->user() || ! $request->user()->isSuperAdmin()) {
             abort(403, 'Unauthorized action.');
+        }
+
+        if ($membershipApplication->status === MembershipApplicationStatus::Approved) {
+            return response()->json([
+                'message' => 'This application is approved. Edit the member instead.',
+            ], 422);
         }
 
         $data = $updateRequest->validated();
@@ -203,7 +211,7 @@ class MembershipApplicationController extends Controller
 
         // Calculate fees if membership_type or payment_years are being updated
         if (isset($data['membership_type']) || isset($data['payment_years'])) {
-            $membershipType = $data['membership_type'] ?? $membershipApplication->membership_type;
+            $membershipType = $data['membership_type'] ?? $membershipApplication->membership_type?->value ?? '';
             $paymentYears = $data['payment_years'] ?? $membershipApplication->payment_years;
             $entryFee = $data['entry_fee'] ?? $membershipApplication->entry_fee ?? 0;
 
@@ -427,6 +435,22 @@ class MembershipApplicationController extends Controller
     /**
      * Calculate yearly fee based on membership type.
      */
+    /**
+     * The member account created from an approved application. Applications are not linked by id, so this
+     * matches the phone the account was created with (unique among users); null if it has since changed.
+     */
+    private function memberUserIdFor(MembershipApplication $membershipApplication): ?int
+    {
+        if ($membershipApplication->status !== MembershipApplicationStatus::Approved) {
+            return null;
+        }
+
+        return User::query()
+            ->where('role', UserRole::Member)
+            ->where('phone', $membershipApplication->mobile_number)
+            ->value('id');
+    }
+
     private function calculateYearlyFee(string $membershipType): float
     {
         return match ($membershipType) {

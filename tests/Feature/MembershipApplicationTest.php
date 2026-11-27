@@ -610,3 +610,97 @@ it('lets an admin keep a wide year range when editing an application', function 
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['ssc_year']);
 });
+
+it('refuses to edit an approved application', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $application = MembershipApplication::factory()->approved()->create(['full_name' => 'Original Name']);
+
+    $this->actingAs($admin, 'sanctum')
+        ->putJson("/api/membership-applications/{$application->id}", ['full_name' => 'Changed'])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'This application is approved. Edit the member instead.');
+
+    expect($application->refresh()->full_name)->toBe('Original Name');
+});
+
+it('lets an admin edit a rejected application', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $application = MembershipApplication::factory()->rejected()->create();
+
+    $this->actingAs($admin, 'sanctum')
+        ->putJson("/api/membership-applications/{$application->id}", ['full_name' => 'Fixed Name'])
+        ->assertSuccessful();
+
+    expect($application->refresh()->full_name)->toBe('Fixed Name');
+});
+
+it('replaces application files on edit and deletes the old ones', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $oldPhoto = 'membership-applications/photo_old.jpg';
+    $oldSignature = 'membership-applications/signature_old.png';
+    Storage::disk('public')->put($oldPhoto, 'old');
+    Storage::disk('public')->put($oldSignature, 'old');
+    $application = MembershipApplication::factory()->create([
+        'photo' => $oldPhoto,
+        'signature' => $oldSignature,
+    ]);
+
+    $this->actingAs($admin, 'sanctum')
+        ->post("/api/membership-applications/{$application->id}", [
+            '_method' => 'PUT',
+            'full_name' => 'With New Files',
+            'photo' => UploadedFile::fake()->image('new.jpg'),
+            'signature' => UploadedFile::fake()->image('sig.png'),
+            'receipt_file' => UploadedFile::fake()->create('receipt.pdf', 50, 'application/pdf'),
+        ], ['Accept' => 'application/json'])
+        ->assertSuccessful()
+        ->assertJsonPath('data.full_name', 'With New Files');
+
+    $application->refresh();
+    expect($application->photo)->not->toBe($oldPhoto)
+        ->and($application->signature)->not->toBe($oldSignature)
+        ->and($application->receipt_file)->toEndWith('.pdf');
+    Storage::disk('public')->assertExists([$application->photo, $application->signature, $application->receipt_file]);
+    Storage::disk('public')->assertMissing([$oldPhoto, $oldSignature]);
+});
+
+it('links an approved application to the member account it created', function () {
+    Mail::fake();
+    Notification::fake();
+    $admin = User::factory()->superAdmin()->create();
+    $application = MembershipApplication::factory()->create(['ssc_year' => 2020]);
+
+    $this->actingAs($admin, 'sanctum')
+        ->postJson("/api/membership-applications/{$application->id}/approve")
+        ->assertSuccessful();
+
+    $member = User::where('phone', $application->mobile_number)->firstOrFail();
+
+    $this->actingAs($admin, 'sanctum')
+        ->getJson("/api/membership-applications/{$application->id}")
+        ->assertSuccessful()
+        ->assertJsonPath('data.member_user_id', $member->id);
+});
+
+it('does not link a pending application to a member', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $application = MembershipApplication::factory()->create();
+
+    $this->actingAs($admin, 'sanctum')
+        ->getJson("/api/membership-applications/{$application->id}")
+        ->assertSuccessful()
+        ->assertJsonPath('data.member_user_id', null);
+});
+
+it('recalculates the total when only the payment years change', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $application = MembershipApplication::factory()->create([
+        'membership_type' => PrimaryMemberType::General,
+        'payment_years' => '1',
+    ]);
+
+    $this->actingAs($admin, 'sanctum')
+        ->putJson("/api/membership-applications/{$application->id}", ['payment_years' => '3'])
+        ->assertSuccessful()
+        ->assertJsonPath('data.total_paid_amount', '1500.00');
+});

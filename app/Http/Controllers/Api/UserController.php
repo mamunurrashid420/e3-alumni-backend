@@ -66,24 +66,47 @@ class UserController extends Controller
             return response()->json(['message' => 'Member profile not found.'], 404);
         }
 
-        $data = $request->validated();
-        unset($data['photo']);
-
-        if ($request->hasFile('photo')) {
-            $profile = $user->memberProfile;
-            if ($profile->photo) {
-                Storage::disk('public')->delete($profile->photo);
-            }
-            $file = $request->file('photo');
-            $ext = $file->getClientOriginalExtension() ?: 'jpg';
-            $filename = 'photo_'.Str::random(20).'.'.$ext;
-            $path = $file->storeAs(MemberProfile::STORAGE_DIR.'/'.$user->id, $filename, 'public');
-            $data['photo'] = $path;
-        }
+        // Members can change their photo; the signature is changed by an admin only.
+        $data = $this->withReplacedProfileFiles($request, $user->memberProfile, ['photo']);
 
         $user->memberProfile->update($data);
 
         return response()->json($this->currentUserResponse($request));
+    }
+
+    /**
+     * Validated profile data with uploaded files stored under member-profiles/{userId}/ (replacing the old file).
+     * File fields outside $fileFields, or not uploaded, are dropped so a stored path is never overwritten.
+     *
+     * @param  list<string>  $fileFields
+     * @return array<string, mixed>
+     */
+    private function withReplacedProfileFiles(UpdateMemberProfileRequest $request, MemberProfile $profile, array $fileFields): array
+    {
+        $data = $request->validated();
+        unset($data['photo'], $data['signature']);
+
+        foreach ($fileFields as $field) {
+            if (! $request->hasFile($field)) {
+                continue;
+            }
+
+            $file = $request->file($field);
+            $ext = $file->getClientOriginalExtension() ?: ($field === 'photo' ? 'jpg' : 'png');
+            $path = $file->storeAs(MemberProfile::STORAGE_DIR.'/'.$profile->user_id, $field.'_'.Str::random(20).'.'.$ext, 'public');
+
+            if ($path === false) {
+                abort(500, 'The '.$field.' could not be saved.');
+            }
+
+            if ($profile->{$field}) {
+                Storage::disk('public')->delete($profile->{$field});
+            }
+
+            $data[$field] = $path;
+        }
+
+        return $data;
     }
 
     /**
@@ -165,7 +188,9 @@ class UserController extends Controller
             return response()->json(['message' => 'Member profile not found.'], 404);
         }
 
-        $user->memberProfile->update($request->validated());
+        $data = $this->withReplacedProfileFiles($request, $user->memberProfile, ['photo', 'signature']);
+
+        $user->memberProfile->update($data);
         $user->load(['secondaryMemberType', 'currentCommitteeEntries', 'memberProfile']);
 
         return (new UserResource($user))->response();
