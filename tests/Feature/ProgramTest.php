@@ -30,7 +30,7 @@ it('lists only visible programs publicly', function () {
         ->assertJsonCount(4, 'data')
         ->assertJsonPath('data.0.title', 'Academic Coaching')
         ->assertJsonPath('data.1.title', 'Special Care')
-        ->assertJsonStructure(['data' => [['id', 'title', 'description', 'icon', 'photo_url', 'is_visible', 'sort_order']]]);
+        ->assertJsonStructure(['data' => [['id', 'title', 'description', 'details', 'icon', 'photo_url', 'is_visible', 'sort_order']]]);
 
     $admin = User::factory()->superAdmin()->create();
     $this->actingAs($admin, 'sanctum')->getJson('/api/programs')->assertJsonCount(5, 'data');
@@ -70,7 +70,58 @@ it('validates programs', function (array $payload, string $errorKey) {
     'long title' => [['title' => str_repeat('a', 61)], 'title'],
     'long description' => [['description' => str_repeat('a', 201)], 'description'],
     'unknown icon' => [['icon' => 'rocket'], 'icon'],
+    'long details' => [['details' => str_repeat('a', 20001)], 'details'],
 ]);
+
+it('stores cleaned details', function () {
+    $admin = User::factory()->superAdmin()->create();
+
+    $response = $this->actingAs($admin, 'sanctum')->postJson('/api/programs', [
+        'title' => 'Debate Club',
+        'description' => 'Weekly debate practice.',
+        'icon' => 'trophy',
+        'details' => '<p>Hi <strong>there</strong></p><script>alert(1)</script><p><a href="https://x.org">l</a></p>',
+    ])->assertCreated();
+
+    $details = $response->json('data.details');
+    expect($details)->toContain('<strong>there</strong>')
+        ->toContain('href="https://x.org"')
+        ->not->toContain('<script');
+});
+
+it('stores an empty editor as no details', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $program = Program::factory()->create(['details' => '<p>Old</p>']);
+
+    $this->actingAs($admin, 'sanctum')
+        ->putJson("/api/programs/{$program->id}", ['details' => '<p></p>'])
+        ->assertOk()
+        ->assertJsonPath('data.details', null);
+
+    expect($program->fresh()->details)->toBeNull();
+});
+
+it('keeps details when an update leaves them out', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $program = Program::factory()->create(['details' => '<p>Keep</p>']);
+
+    $this->actingAs($admin, 'sanctum')
+        ->putJson("/api/programs/{$program->id}", ['is_visible' => false])
+        ->assertOk()
+        ->assertJsonPath('data.details', '<p>Keep</p>');
+});
+
+it('keeps long Bangla details whole', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $program = Program::factory()->create();
+    $details = '<p>'.str_repeat('বাংলা', 3000).'</p>';
+
+    $this->actingAs($admin, 'sanctum')
+        ->putJson("/api/programs/{$program->id}", ['details' => $details])
+        ->assertOk();
+
+    expect($program->fresh()->details)->toBe($details);
+});
 
 it('updates and replaces the photo', function () {
     $admin = User::factory()->superAdmin()->create();

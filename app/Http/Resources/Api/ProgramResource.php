@@ -19,6 +19,7 @@ class ProgramResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             'description' => $this->description,
+            'details' => $this->details,
             'icon' => $this->icon?->value,
             'photo_url' => $this->photo ? Storage::disk('public')->url($this->photo) : null,
             'is_visible' => $this->is_visible,

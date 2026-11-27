@@ -20,6 +20,7 @@ class Program extends Model
     protected $fillable = [
         'title',
         'description',
+        'details',
         'icon',
         'photo',
         'is_visible',

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api;
 
 use App\Enums\ProgramIcon;
+use App\Services\MessageHtmlSanitizer;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -27,6 +28,7 @@ class UpdateProgramRequest extends FormRequest
         return [
             'title' => ['sometimes', 'required', 'string', 'max:60'],
             'description' => ['sometimes', 'required', 'string', 'max:200'],
+            'details' => ['nullable', 'string', 'max:'.MessageHtmlSanitizer::MAX_LENGTH],
             'icon' => ['sometimes', 'required', Rule::enum(ProgramIcon::class)],
             'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'remove_photo' => ['sometimes', 'boolean'],

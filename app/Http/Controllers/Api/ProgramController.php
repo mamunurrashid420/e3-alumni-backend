@@ -8,6 +8,7 @@ use App\Http\Requests\Api\StoreProgramRequest;
 use App\Http\Requests\Api\UpdateProgramRequest;
 use App\Http\Resources\Api\ProgramResource;
 use App\Models\Program;
+use App\Services\MessageHtmlSanitizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -42,7 +43,7 @@ class ProgramController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $data = $request->safe()->except('photo');
+        $data = $this->cleanDetails($request->safe()->except('photo'));
         $data['sort_order'] = (int) Program::query()->max('sort_order') + 1;
 
         if ($request->hasFile('photo')) {
@@ -63,7 +64,7 @@ class ProgramController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $data = $request->safe()->except(['photo', 'remove_photo']);
+        $data = $this->cleanDetails($request->safe()->except(['photo', 'remove_photo']));
         $oldPhoto = $program->photo;
 
         if ($request->hasFile('photo')) {
@@ -118,6 +119,21 @@ class ProgramController extends Controller
         return response()->json([
             'data' => ProgramResource::collection(Program::query()->orderBy('sort_order')->orderBy('id')->get()),
         ]);
+    }
+
+    /**
+     * Clean the rich-text details when they were sent; empty editor content becomes null.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function cleanDetails(array $data): array
+    {
+        if (array_key_exists('details', $data)) {
+            $data['details'] = MessageHtmlSanitizer::clean($data['details']);
+        }
+
+        return $data;
     }
 
     private function storePhoto(UploadedFile $file): string

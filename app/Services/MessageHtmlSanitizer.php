@@ -6,7 +6,7 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 
 /**
- * Cleans rich text (leadership messages) down to a small allowlist of formatting tags.
+ * Cleans rich text (leadership messages, program details) down to a small allowlist of formatting tags.
  */
 class MessageHtmlSanitizer
 {
