@@ -11,6 +11,7 @@ use App\Http\Resources\Api\SelfDeclarationResource;
 use App\Models\CommitteeTerm;
 use App\Models\ExecutiveCommitteeMember;
 use App\Models\SelfDeclaration;
+use App\Services\SelfDeclarationForm;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -128,6 +129,30 @@ class SelfDeclarationController extends Controller
         $selfDeclaration->load(['user', 'secondaryMemberType', 'approvedBy', 'term']);
 
         return (new SelfDeclarationResource($selfDeclaration))->response();
+    }
+
+    /**
+     * Data for the printable self-declaration of the signed-in member's own declaration.
+     */
+    public function myForm(Request $request, SelfDeclaration $selfDeclaration): JsonResponse
+    {
+        if ($selfDeclaration->user_id !== $request->user()->id) {
+            abort(404, 'Self-declaration not found.');
+        }
+
+        return response()->json(['data' => SelfDeclarationForm::from($selfDeclaration)]);
+    }
+
+    /**
+     * Data for the printable self-declaration of any member's declaration. Super admin only.
+     */
+    public function form(Request $request, SelfDeclaration $selfDeclaration): JsonResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        return response()->json(['data' => SelfDeclarationForm::from($selfDeclaration)]);
     }
 
     /**

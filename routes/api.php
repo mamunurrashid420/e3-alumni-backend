@@ -168,6 +168,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Self-declaration (member submits)
     Route::post('/self-declarations', [SelfDeclarationController::class, 'store']);
     Route::get('/user/self-declaration', [SelfDeclarationController::class, 'mine']);
+    Route::get('/user/self-declarations/{selfDeclaration}/form', [SelfDeclarationController::class, 'myForm']);
     Route::get('/user/certificate-signatories', [CertificateSignatoryController::class, 'show']);
     Route::get('/user/registration-form', [UserController::class, 'myRegistrationForm']);
 
@@ -209,6 +210,7 @@ Route::middleware('auth:sanctum')->group(function () {
         // Self-declaration routes (super admin only)
         Route::get('/self-declarations', [SelfDeclarationController::class, 'index']);
         Route::get('/self-declarations/{selfDeclaration}', [SelfDeclarationController::class, 'show']);
+        Route::get('/self-declarations/{selfDeclaration}/form', [SelfDeclarationController::class, 'form']);
         Route::post('/self-declarations/{selfDeclaration}/approve', [SelfDeclarationController::class, 'approve']);
         Route::post('/self-declarations/{selfDeclaration}/reject', [SelfDeclarationController::class, 'reject']);
 
