@@ -704,3 +704,24 @@ it('recalculates the total when only the payment years change', function () {
         ->assertSuccessful()
         ->assertJsonPath('data.total_paid_amount', '1500.00');
 });
+
+it('accepts an application without a signature or studentship proof', function () {
+    $data = validApplicationPayload();
+    unset($data['signature'], $data['studentship_proof_file']);
+
+    $this->post('/api/membership-applications', $data, ['Accept' => 'application/json'])
+        ->assertCreated();
+
+    $application = MembershipApplication::latest('id')->first();
+    expect($application->signature)->toBeNull()
+        ->and($application->studentship_proof_file)->toBeNull();
+});
+
+it('still requires a photo on the membership application', function () {
+    $data = validApplicationPayload();
+    unset($data['photo']);
+
+    $this->post('/api/membership-applications', $data, ['Accept' => 'application/json'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['photo']);
+});
