@@ -4,9 +4,7 @@ namespace App\Notifications;
 
 use App\Channels\SmsChannel;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
-use Illuminate\Support\Facades\Log;
 
 class MembershipApprovedSms extends Notification
 {
@@ -18,8 +16,7 @@ class MembershipApprovedSms extends Notification
     public function __construct(
         public string $password,
         public string $memberId
-    ) {
-    }
+    ) {}
 
     /**
      * Get the notification's delivery channels.
@@ -39,7 +36,7 @@ class MembershipApprovedSms extends Notification
         $message = "Congratulations! Your membership application has been approved.\n";
         $message .= "Member ID: {$this->memberId}\n";
         $message .= "Password: {$this->password}\n";
-        $message .= "Login at: " . env('FRONTEND_URL', 'your-portal-url');
+        $message .= 'Login at: '.env('FRONTEND_URL', 'your-portal-url');
 
         return $message;
     }
@@ -54,14 +51,7 @@ class MembershipApprovedSms extends Notification
         $message = "Your membership application has been approved!\n\n";
         $message .= "Member ID: {$this->memberId}\n";
         $message .= "Password: {$this->password}\n\n";
-        $message .= "Please login using your phone number and this password.";
-
-        // Log the SMS content for now (since no SMS service is configured)
-        Log::info('SMS Notification (Membership Approved)', [
-            'phone' => $notifiable->phone,
-            'member_id' => $this->memberId,
-            'message' => $message,
-        ]);
+        $message .= 'Please login using your phone number and this password.';
 
         return [
             'type' => 'membership_approved',
