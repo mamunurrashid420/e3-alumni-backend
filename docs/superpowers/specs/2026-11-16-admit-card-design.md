@@ -255,3 +255,15 @@ list editor looks; whether exam fields live in the existing scholarship dialog o
 - Replaces blank signature lines: convener name + signature image are set per scholarship; President and Secretary
   General come from the Executive Committee holder on the approval date (name only when no image is uploaded).
 - The card also prints Scholarship Name and Year. It shrinks slightly when a phone's wider font would overflow the page.
+
+### Scholarship certificate redesign (2026-12-28, user request)
+
+- Replaces the A4 portrait certificate in Part 2 with the client's `JSSAA_Scholarship_Certificate_2026_Enhanced` file:
+  A4 landscape, green and gold frame, cream panel. The design's font (DejaVu Serif, Latin only) is bundled in
+  alumni-admin because Windows and phones do not have it.
+- New optional `scholarships.exam_date`, set in the scholarship dialog and printed after "held on".
+- The exam name in the sentence comes from `exam_title` without its year or class; the class comes from the application.
+- The saved signatures print on it (`GET /api/scholarship-applications/{id}/certificate-signatories`): the scholarship's
+  convener, and the President / Secretary General in office on the results date (approval date when there is none). No
+  image leaves a blank line. The middle post reads "Secretary General" (user's choice; the client's file says "General
+  Secretary").

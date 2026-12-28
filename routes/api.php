@@ -352,6 +352,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/scholarship-applications/{scholarshipApplication}/admit-card-sms', [ScholarshipApplicationController::class, 'sendAdmitCardSms']);
         Route::put('/scholarship-applications/{scholarshipApplication}/winner', [ScholarshipApplicationController::class, 'markWinner']);
         Route::delete('/scholarship-applications/{scholarshipApplication}/winner', [ScholarshipApplicationController::class, 'unmarkWinner']);
+        Route::get('/scholarship-applications/{scholarshipApplication}/certificate-signatories', [ScholarshipApplicationController::class, 'certificateSignatories']);
         Route::get('/scholarship-grades', [ScholarshipApplicationController::class, 'grades']);
         Route::post('/scholarship-applications/{scholarshipApplication}/approve', [ScholarshipApplicationController::class, 'approve']);
         Route::post('/scholarship-applications/{scholarshipApplication}/reject', [ScholarshipApplicationController::class, 'reject']);

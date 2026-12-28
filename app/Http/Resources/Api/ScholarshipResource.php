@@ -26,6 +26,7 @@ class ScholarshipResource extends JsonResource
             'exam_title' => $this->exam_title,
             'exam_centre' => $this->exam_centre,
             'exam_year' => $this->exam_year,
+            'exam_date' => $this->exam_date?->format('Y-m-d'),
             'exam_subjects' => $this->exam_subjects,
             'exam_instructions' => $this->exam_instructions,
             'results_published_on' => $this->results_published_on?->format('Y-m-d'),

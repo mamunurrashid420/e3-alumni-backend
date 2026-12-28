@@ -23,6 +23,7 @@ it('stores exam details on a scholarship', function () {
         'exam_year' => 2027,
         'exam_subjects' => ['Bangla', 'English'],
         'exam_instructions' => 'Mandatory: Bring the card.',
+        'exam_date' => '2026-12-26',
         'results_published_on' => '2027-01-15',
     ]);
 
@@ -33,6 +34,7 @@ it('stores exam details on a scholarship', function () {
         ->assertJsonPath('data.exam_year', 2027)
         ->assertJsonPath('data.exam_subjects', ['Bangla', 'English'])
         ->assertJsonPath('data.exam_instructions', 'Mandatory: Bring the card.')
+        ->assertJsonPath('data.exam_date', '2026-12-26')
         ->assertJsonPath('data.results_published_on', '2027-01-15');
 });
 

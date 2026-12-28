@@ -25,6 +25,7 @@ class ScholarshipsExport extends AdminListExport
             'Exam Title' => fn (Scholarship $r): mixed => $r->exam_title,
             'Exam Centre' => fn (Scholarship $r): mixed => $r->exam_centre,
             'Exam Year' => fn (Scholarship $r): mixed => $r->exam_year,
+            'Exam Date' => fn (Scholarship $r): mixed => $r->exam_date?->format('Y-m-d'),
             'Exam Subjects' => fn (Scholarship $r): mixed => $r->exam_subjects ? implode(', ', $r->exam_subjects) : null,
             'Exam Instructions' => fn (Scholarship $r): mixed => $r->exam_instructions,
             'Results Published On' => fn (Scholarship $r): mixed => $r->results_published_on?->format('Y-m-d'),

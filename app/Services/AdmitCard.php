@@ -42,13 +42,7 @@ class AdmitCard
             'exam_year' => $scholarship->exam_year,
             'exam_subjects' => $scholarship->exam_subjects ?? [],
             'exam_instructions' => $scholarship->exam_instructions,
-            'signatories' => [
-                'convener' => [
-                    'name' => $scholarship->convener_name,
-                    'signature' => RegistrationForm::dataUrl($scholarship->convener_signature),
-                ],
-                ...$this->signatories->forDate($date),
-            ],
+            'signatories' => $this->signatories->forScholarship($scholarship, $date),
         ];
     }
 }

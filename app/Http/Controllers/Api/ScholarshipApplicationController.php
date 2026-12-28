@@ -12,6 +12,7 @@ use App\Http\Resources\Api\ScholarshipApplicationResource;
 use App\Models\ScholarshipApplication;
 use App\Services\AdmitCard;
 use App\Services\AdmitCardSms;
+use App\Services\CertificateSignatories;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -233,6 +234,22 @@ class ScholarshipApplicationController extends Controller
             'message' => 'Winner saved.',
             'data' => new ScholarshipApplicationResource($scholarshipApplication),
         ]);
+    }
+
+    /**
+     * The signatures printed on a winner's certificate (super_admin only).
+     */
+    public function certificateSignatories(Request $request, ScholarshipApplication $scholarshipApplication, CertificateSignatories $signatories): JsonResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        if (! $scholarshipApplication->scholarship || $scholarshipApplication->scholarship_grade === null) {
+            return response()->json(['message' => 'Mark this application as a winner first.'], 422);
+        }
+
+        return response()->json(['data' => $signatories->forScholarshipCertificate($scholarshipApplication)]);
     }
 
     /**

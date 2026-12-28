@@ -35,6 +35,7 @@ class UpdateScholarshipRequest extends FormRequest
             'exam_subjects' => ['required_if_accepted:has_admit_card', 'nullable', 'array', 'min:1'],
             'exam_subjects.*' => ['required', 'string', 'max:100'],
             'exam_instructions' => ['required_if_accepted:has_admit_card', 'nullable', 'string', 'max:5000'],
+            'exam_date' => ['nullable', 'date'],
             'results_published_on' => ['nullable', 'date'],
             'convener_name' => ['nullable', 'string', 'max:255'],
             'convener_signature' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],

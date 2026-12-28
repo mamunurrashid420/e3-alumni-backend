@@ -4,11 +4,14 @@ namespace App\Services;
 
 use App\Models\ExecutiveCommitteeMember;
 use App\Models\MemberType;
+use App\Models\Scholarship;
+use App\Models\ScholarshipApplication;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Who signs a membership certificate: the President and Secretary General in office on its date.
+ * Who signs a certificate or card: the President and Secretary General in office on its date, and the convener for a
+ * scholarship.
  */
 class CertificateSignatories
 {
@@ -53,6 +56,36 @@ class CertificateSignatories
             'president' => $this->signatory($this->holderOn(MemberType::PRESIDENT, $date)),
             'secretary_general' => $this->signatory($this->holderOn(MemberType::SECRETARY_GENERAL, $date)),
         ];
+    }
+
+    /**
+     * The scholarship's convener and both signatories for a date (Y-m-d).
+     *
+     * @return array<string, array{name: ?string, signature: ?string}>
+     */
+    public function forScholarship(Scholarship $scholarship, string $date): array
+    {
+        return [
+            'convener' => [
+                'name' => $scholarship->convener_name,
+                'signature' => RegistrationForm::dataUrl($scholarship->convener_signature),
+            ],
+            ...$this->forDate($date),
+        ];
+    }
+
+    /**
+     * Who signs a winner's certificate. Office holders on the results date it prints (the approval date when there
+     * is none), so a certificate printed again later keeps the same signatures.
+     *
+     * @return array<string, array{name: ?string, signature: ?string}>
+     */
+    public function forScholarshipCertificate(ScholarshipApplication $application): array
+    {
+        $date = $application->scholarship->results_published_on?->toDateString()
+            ?? ($application->approved_at ?? now())->copy()->timezone('Asia/Dhaka')->toDateString();
+
+        return $this->forScholarship($application->scholarship, $date);
     }
 
     /**

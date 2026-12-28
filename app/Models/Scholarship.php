@@ -22,6 +22,7 @@ class Scholarship extends Model
         'exam_title',
         'exam_centre',
         'exam_year',
+        'exam_date',
         'exam_subjects',
         'exam_instructions',
         'results_published_on',
@@ -41,6 +42,7 @@ class Scholarship extends Model
             'sort_order' => 'integer',
             'has_admit_card' => 'boolean',
             'exam_year' => 'integer',
+            'exam_date' => 'date',
             'exam_subjects' => 'array',
             'results_published_on' => 'date',
         ];

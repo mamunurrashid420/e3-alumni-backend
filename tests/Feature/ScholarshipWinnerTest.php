@@ -1,11 +1,15 @@
 <?php
 
 use App\Enums\ScholarshipApplicationStatus;
+use App\Models\ExecutiveCommitteeMember;
+use App\Models\MemberType;
 use App\Models\Scholarship;
 use App\Models\ScholarshipApplication;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 
 uses(RefreshDatabase::class);
@@ -178,6 +182,51 @@ it('includes holders of inactive scholarships', function () {
     $scholarship->update(['is_active' => false]);
 
     $this->getJson('/api/scholarship-holders')->assertJsonCount(1, 'data.0.holders');
+});
+
+it('gives the certificate signatures of the office holders on the results date', function () {
+    Storage::fake('public');
+    $sign = fn (string $file): string => UploadedFile::fake()->image($file)->storeAs('signatures', $file, 'public');
+    $holder = fn (string $post, string $name, string $from, string $to, ?string $signature) => ExecutiveCommitteeMember::factory()->create([
+        'member_type_id' => MemberType::firstOrCreate(['name' => $post])->id,
+        'name' => $name,
+        'served_from' => $from,
+        'served_to' => $to,
+        'signature' => $signature,
+    ]);
+    $holder(MemberType::PRESIDENT, 'Old President', '2026-01-01', '2026-06-30', $sign('old.png'));
+    $holder(MemberType::PRESIDENT, 'New President', '2026-07-01', '2029-06-30', null);
+    $holder(MemberType::SECRETARY_GENERAL, 'The Secretary', '2026-01-01', '2029-06-30', $sign('sg.png'));
+    $application = approvedCandidate(winnerScholarship([
+        'results_published_on' => '2026-06-15',
+        'convener_name' => 'The Convener',
+        'convener_signature' => $sign('convener.png'),
+    ]));
+    markWinner($application, 'Talent Pool');
+    $url = "/api/scholarship-applications/{$application->id}/certificate-signatories";
+
+    $response = $this->getJson($url)
+        ->assertSuccessful()
+        ->assertJsonPath('data.convener.name', 'The Convener')
+        ->assertJsonPath('data.secretary_general.name', 'The Secretary')
+        ->assertJsonPath('data.president.name', 'Old President');
+    foreach (['convener', 'secretary_general', 'president'] as $post) {
+        expect($response->json("data.{$post}.signature"))->toStartWith('data:image/png;base64,');
+    }
+
+    $application->scholarship->update(['results_published_on' => '2026-07-15']);
+    $this->getJson($url)
+        ->assertJsonPath('data.president.name', 'New President')
+        ->assertJsonPath('data.president.signature', null);
+});
+
+it('gives certificate signatures to super admins and for winners only', function () {
+    $application = approvedCandidate(winnerScholarship());
+    $url = "/api/scholarship-applications/{$application->id}/certificate-signatories";
+
+    $this->getJson($url)->assertUnauthorized();
+    $this->actingAs(User::factory()->create(), 'sanctum')->getJson($url)->assertForbidden();
+    $this->actingAs($this->admin, 'sanctum')->getJson($url)->assertUnprocessable();
 });
 
 it('protects winner routes', function () {
