@@ -15,6 +15,7 @@ use App\Models\MembershipApplication;
 use App\Models\Payment;
 use App\Models\User;
 use App\Notifications\PaymentApprovedSms;
+use App\Services\DashboardYear;
 use App\Services\MoneyReceiptService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -83,12 +84,16 @@ class PaymentController extends Controller
             abort(403, 'Forbidden.');
         }
 
+        $year = $request->validate(DashboardYear::rules())['year'] ?? null;
+
         $totalApprovedAmount = (string) Payment::query()
             ->approved()
+            ->when($year, fn ($query) => DashboardYear::filter($query, (int) $year))
             ->sum('payment_amount');
 
         return response()->json([
             'total_approved_amount' => $totalApprovedAmount,
+            'years' => DashboardYear::available(Payment::query()->approved()->toBase()),
         ]);
     }
 

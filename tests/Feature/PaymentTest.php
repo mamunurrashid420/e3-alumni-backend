@@ -218,6 +218,31 @@ it('names the purpose and description in the approval sms', function () {
         ->and($payment->purposeDescription())->toBe('Other Event Fee: Cultural night');
 });
 
+it('sums the collection for the year payments were approved in', function () {
+    $this->travelTo('2026-06-01 12:00:00');
+    $superAdmin = User::factory()->superAdmin()->create();
+    $payment = fn (PaymentStatus $status, int $amount, string $createdAt, ?string $approvedAt) => Payment::factory()->create([
+        'status' => $status,
+        'payment_amount' => $amount,
+        'created_at' => $createdAt,
+        'approved_at' => $approvedAt,
+    ]);
+    $payment(PaymentStatus::Approved, 500, '2024-12-30 10:00:00', '2025-01-02 10:00:00');
+    // Approved 1 January 2025, 01:00 in Dhaka.
+    $payment(PaymentStatus::Approved, 250, '2024-12-30 10:00:00', '2024-12-31 19:00:00');
+    $payment(PaymentStatus::Approved, 100, '2024-05-01 10:00:00', '2024-05-02 10:00:00');
+    $payment(PaymentStatus::Pending, 900, '2023-05-01 10:00:00', null);
+
+    $this->actingAs($superAdmin, 'sanctum');
+
+    $this->getJson('/api/payments/summary?year=2025')
+        ->assertSuccessful()
+        ->assertExactJson(['total_approved_amount' => '750.00', 'years' => [2026, 2025, 2024]]);
+    $this->getJson('/api/payments/summary?year=2024')->assertJsonPath('total_approved_amount', '100.00');
+    $this->getJson('/api/payments/summary?year=2026')->assertJsonPath('total_approved_amount', '0');
+    $this->getJson('/api/payments/summary')->assertJsonPath('total_approved_amount', '850.00');
+});
+
 it('forbids non super admin from payments summary', function () {
     $member = User::factory()->create();
 

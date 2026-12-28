@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Notifications\MembershipApprovedSms;
 use App\PrimaryMemberType;
 use App\Services\ApplicantMessenger;
+use App\Services\DashboardYear;
 use App\Services\RegistrationForm;
 use App\UserRole;
 use Illuminate\Database\Eloquent\Builder;
@@ -63,8 +64,11 @@ class MembershipApplicationController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
+        $year = $request->validate(DashboardYear::rules())['year'] ?? null;
+
         $counts = MembershipApplication::query()
             ->toBase()
+            ->when($year, fn ($query) => DashboardYear::filter($query, (int) $year))
             ->selectRaw('status, count(*) as total')
             ->groupBy('status')
             ->pluck('total', 'status');
@@ -74,6 +78,7 @@ class MembershipApplicationController extends Controller
             'pending' => (int) ($counts[MembershipApplicationStatus::Pending->value] ?? 0),
             'approved' => (int) ($counts[MembershipApplicationStatus::Approved->value] ?? 0),
             'rejected' => (int) ($counts[MembershipApplicationStatus::Rejected->value] ?? 0),
+            'years' => DashboardYear::available(MembershipApplication::query()->toBase()),
         ]);
     }
 

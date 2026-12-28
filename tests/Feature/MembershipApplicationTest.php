@@ -497,8 +497,36 @@ it('returns application counts per status for the dashboard', function () {
             'pending' => 2,
             'approved' => 20,
             'rejected' => 3,
+            'years' => [now('Asia/Dhaka')->year],
         ]);
 });
+
+it('counts applications in the year they were decided, or applied when still pending', function () {
+    $this->travelTo('2027-06-01 12:00:00');
+    $superAdmin = User::factory()->superAdmin()->create();
+    MembershipApplication::factory()->approved()->create(['created_at' => '2025-12-20 10:00:00', 'approved_at' => '2026-01-05 10:00:00']);
+    MembershipApplication::factory()->rejected()->create(['created_at' => '2025-11-01 10:00:00', 'approved_at' => '2025-11-03 10:00:00']);
+    MembershipApplication::factory()->pending()->create(['created_at' => '2025-10-01 10:00:00']);
+    // 1 January 2026, 01:00 in Dhaka.
+    MembershipApplication::factory()->pending()->create(['created_at' => '2025-12-31 19:00:00']);
+
+    $this->actingAs($superAdmin, 'sanctum');
+
+    $this->getJson('/api/membership-applications/summary?year=2025')
+        ->assertSuccessful()
+        ->assertExactJson(['total' => 2, 'pending' => 1, 'approved' => 0, 'rejected' => 1, 'years' => [2027, 2026, 2025]]);
+    $this->getJson('/api/membership-applications/summary?year=2026')
+        ->assertExactJson(['total' => 2, 'pending' => 1, 'approved' => 1, 'rejected' => 0, 'years' => [2027, 2026, 2025]]);
+    $this->getJson('/api/membership-applications/summary')
+        ->assertJsonPath('total', 4);
+});
+
+it('rejects an invalid summary year', function (string $url) {
+    $this->actingAs(User::factory()->superAdmin()->create(), 'sanctum')
+        ->getJson($url.'?year=abc')
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('year');
+})->with(['/api/membership-applications/summary', '/api/payments/summary']);
 
 it('returns zero counts when there are no applications', function () {
     $superAdmin = User::factory()->superAdmin()->create();
@@ -506,7 +534,7 @@ it('returns zero counts when there are no applications', function () {
     $this->actingAs($superAdmin, 'sanctum')
         ->getJson('/api/membership-applications/summary')
         ->assertSuccessful()
-        ->assertExactJson(['total' => 0, 'pending' => 0, 'approved' => 0, 'rejected' => 0]);
+        ->assertExactJson(['total' => 0, 'pending' => 0, 'approved' => 0, 'rejected' => 0, 'years' => [now('Asia/Dhaka')->year]]);
 });
 
 it('forbids members from the application summary', function () {
