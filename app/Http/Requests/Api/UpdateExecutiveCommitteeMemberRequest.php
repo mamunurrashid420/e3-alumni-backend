@@ -76,4 +76,15 @@ class UpdateExecutiveCommitteeMemberRequest extends FormRequest
             },
         ];
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'signature.image' => 'The signature must be a JPG or PNG image.',
+            'signature.mimes' => 'The signature must be a JPG or PNG image.',
+        ];
+    }
 }

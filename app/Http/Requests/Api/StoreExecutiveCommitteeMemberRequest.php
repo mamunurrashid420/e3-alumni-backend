@@ -99,4 +99,15 @@ class StoreExecutiveCommitteeMemberRequest extends FormRequest
             $validator->errors()->add('served_to', 'Served to must be on or after served from.');
         }
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'signature.image' => 'The signature must be a JPG or PNG image.',
+            'signature.mimes' => 'The signature must be a JPG or PNG image.',
+        ];
+    }
 }

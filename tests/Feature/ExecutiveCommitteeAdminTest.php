@@ -66,10 +66,10 @@ it('accepts a signature only for President or Secretary General', function () {
     $treasurer = MemberType::factory()->create(['name' => 'Treasurer']);
     $president = MemberType::factory()->create(['name' => 'President']);
 
-    $this->actingAs($this->admin, 'sanctum')->post('/api/executive-committee', ['committee_term_id' => $this->term->id, 'member_type_id' => $treasurer->id, 'name' => 'T', 'signature' => UploadedFile::fake()->image('s.png')], ['Accept' => 'application/json'])
+    $this->actingAs($this->admin, 'sanctum')->post('/api/executive-committee', ['committee_term_id' => $this->term->id, 'member_type_id' => $treasurer->id, 'name' => 'T', 'signature' => UploadedFile::fake()->image('s.jpg')], ['Accept' => 'application/json'])
         ->assertUnprocessable()->assertJsonValidationErrors(['signature' => 'A signature can only be added for the President or Secretary General.']);
 
-    $response = $this->actingAs($this->admin, 'sanctum')->post('/api/executive-committee', ['committee_term_id' => $this->term->id, 'member_type_id' => $president->id, 'name' => 'P', 'signature' => UploadedFile::fake()->image('s.png')], ['Accept' => 'application/json'])
+    $response = $this->actingAs($this->admin, 'sanctum')->post('/api/executive-committee', ['committee_term_id' => $this->term->id, 'member_type_id' => $president->id, 'name' => 'P', 'signature' => UploadedFile::fake()->image('s.jpg')], ['Accept' => 'application/json'])
         ->assertCreated();
     expect($response->json('data.signature'))->toContain('about-us/executive-committee/signatures/');
     Storage::disk('public')->assertExists(ExecutiveCommitteeMember::sole()->signature);
@@ -124,4 +124,24 @@ it('lists one term in order and deletes an entry with its files', function () {
 it('forbids members', function () {
     $this->actingAs(User::factory()->member()->create(), 'sanctum')
         ->getJson("/api/executive-committee?term={$this->term->id}")->assertForbidden();
+});
+
+it('accepts jpg and png signatures but not a pdf', function () {
+    $president = MemberType::firstOrCreate(['name' => MemberType::PRESIDENT]);
+    $payload = ['committee_term_id' => $this->term->id, 'member_type_id' => $president->id, 'name' => 'P'];
+    $pdf = ['signature' => UploadedFile::fake()->create('s.pdf', 10, 'application/pdf')];
+    $json = ['Accept' => 'application/json'];
+
+    $this->actingAs($this->admin, 'sanctum')
+        ->post('/api/executive-committee', $payload + $pdf, $json)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['signature' => 'The signature must be a JPG or PNG image.']);
+
+    $id = $this->post('/api/executive-committee', $payload + ['signature' => UploadedFile::fake()->image('s.png')], $json)
+        ->assertCreated()->json('data.id');
+    $this->post("/api/executive-committee/{$id}", ['_method' => 'PUT', 'signature' => UploadedFile::fake()->image('s.jpg')], $json)
+        ->assertSuccessful();
+    $this->post("/api/executive-committee/{$id}", ['_method' => 'PUT'] + $pdf, $json)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['signature']);
 });

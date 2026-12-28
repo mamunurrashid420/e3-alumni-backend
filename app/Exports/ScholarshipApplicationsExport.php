@@ -38,6 +38,7 @@ class ScholarshipApplicationsExport extends AdminListExport
             'Submitted At' => fn (ScholarshipApplication $r): mixed => $r->created_at,
             'Approved By' => fn (ScholarshipApplication $r): mixed => $r->approvedBy?->name,
             'Approved At' => fn (ScholarshipApplication $r): mixed => $r->approved_at,
+            'Admit Card SMS Sent At' => fn (ScholarshipApplication $r): mixed => $r->admit_card_sms_sent_at,
             'Rejected Reason' => fn (ScholarshipApplication $r): mixed => $r->rejected_reason,
             'Academic Proof' => fn (ScholarshipApplication $r): mixed => $this->fileUrl($r->academic_proof_file),
             'Other Document' => fn (ScholarshipApplication $r): mixed => $this->fileUrl($r->other_document_file),

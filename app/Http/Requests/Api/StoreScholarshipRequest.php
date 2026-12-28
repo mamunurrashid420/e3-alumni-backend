@@ -36,6 +36,19 @@ class StoreScholarshipRequest extends FormRequest
             'exam_subjects.*' => ['required', 'string', 'max:100'],
             'exam_instructions' => ['required_if_accepted:has_admit_card', 'nullable', 'string', 'max:5000'],
             'results_published_on' => ['nullable', 'date'],
+            'convener_name' => ['nullable', 'string', 'max:255'],
+            'convener_signature' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'convener_signature.image' => 'The signature must be a JPG or PNG image.',
+            'convener_signature.mimes' => 'The signature must be a JPG or PNG image.',
         ];
     }
 }

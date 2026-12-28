@@ -28,6 +28,8 @@ class ScholarshipsExport extends AdminListExport
             'Exam Subjects' => fn (Scholarship $r): mixed => $r->exam_subjects ? implode(', ', $r->exam_subjects) : null,
             'Exam Instructions' => fn (Scholarship $r): mixed => $r->exam_instructions,
             'Results Published On' => fn (Scholarship $r): mixed => $r->results_published_on?->format('Y-m-d'),
+            'Convener Name' => fn (Scholarship $r): mixed => $r->convener_name,
+            'Convener Signature' => fn (Scholarship $r): mixed => $this->fileUrl($r->convener_signature),
             'Created At' => fn (Scholarship $r): mixed => $r->created_at,
         ];
     }

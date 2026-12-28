@@ -59,7 +59,7 @@ class StoreScholarshipApplicationRequest extends FormRequest
             'academic_proof_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             'other_document_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             'statement' => ['nullable', 'string'],
-            'applicant_signature' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'applicant_signature' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
         ];
     }
 
@@ -75,5 +75,16 @@ class StoreScholarshipApplicationRequest extends FormRequest
         }
 
         return Scholarship::query()->whereKey((int) $scholarshipId)->value('has_admit_card') === true;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'applicant_signature.image' => 'The signature must be a JPG or PNG image.',
+            'applicant_signature.mimes' => 'The signature must be a JPG or PNG image.',
+        ];
     }
 }

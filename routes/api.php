@@ -86,11 +86,14 @@ Route::post('/membership-applications', [MembershipApplicationController::class,
 Route::get('/member-types', [MemberTypeController::class, 'index']);
 
 // Scholarships (public read active; index checks auth for admin)
-Route::get('/scholarships', [ScholarshipController::class, 'index']);
+Route::get('/scholarships', [ScholarshipController::class, 'index'])->middleware(OptionalSanctumAuth::class);
 Route::get('/scholarship-holders', [ScholarshipHolderController::class, 'index']);
 
 // Scholarship application (public submit; user_id set if authenticated)
 Route::post('/scholarship-applications', [ScholarshipApplicationController::class, 'store']);
+
+// Admit card, opened with the private link texted to the applicant
+Route::get('/admit-cards/{token}', [ScholarshipApplicationController::class, 'publicAdmitCard']);
 
 // About Us content (public read)
 Route::get('/about/members', [PublicMemberController::class, 'index']);
@@ -345,6 +348,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/scholarship-applications', [ScholarshipApplicationController::class, 'index']);
         Route::get('/scholarship-applications/{scholarshipApplication}', [ScholarshipApplicationController::class, 'show']);
         Route::get('/scholarship-applications/{scholarshipApplication}/photo', [ScholarshipApplicationController::class, 'photo']);
+        Route::get('/scholarship-applications/{scholarshipApplication}/admit-card', [ScholarshipApplicationController::class, 'admitCard']);
+        Route::post('/scholarship-applications/{scholarshipApplication}/admit-card-sms', [ScholarshipApplicationController::class, 'sendAdmitCardSms']);
         Route::put('/scholarship-applications/{scholarshipApplication}/winner', [ScholarshipApplicationController::class, 'markWinner']);
         Route::delete('/scholarship-applications/{scholarshipApplication}/winner', [ScholarshipApplicationController::class, 'unmarkWinner']);
         Route::get('/scholarship-grades', [ScholarshipApplicationController::class, 'grades']);

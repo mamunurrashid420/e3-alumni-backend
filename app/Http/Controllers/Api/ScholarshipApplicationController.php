@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\MessageDeliveryStatus;
 use App\Enums\ScholarshipApplicationStatus;
 use App\Exports\ScholarshipApplicationsExport;
 use App\Http\Controllers\Controller;
@@ -9,6 +10,8 @@ use App\Http\Requests\Api\MarkScholarshipWinnerRequest;
 use App\Http\Requests\Api\StoreScholarshipApplicationRequest;
 use App\Http\Resources\Api\ScholarshipApplicationResource;
 use App\Models\ScholarshipApplication;
+use App\Services\AdmitCard;
+use App\Services\AdmitCardSms;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -100,8 +103,10 @@ class ScholarshipApplicationController extends Controller
 
     /**
      * Approve the scholarship application (super_admin only).
+     *
+     * Exam applicants are then texted their admit card link; a failed SMS never undoes the approval.
      */
-    public function approve(Request $request, ScholarshipApplication $scholarshipApplication): JsonResponse
+    public function approve(Request $request, ScholarshipApplication $scholarshipApplication, AdmitCardSms $admitCardSms): JsonResponse
     {
         if (! $request->user() || ! $request->user()->isSuperAdmin()) {
             abort(403, 'Unauthorized action.');
@@ -124,11 +129,77 @@ class ScholarshipApplicationController extends Controller
         });
 
         $scholarshipApplication->load('scholarship');
+        $smsStatus = $admitCardSms->send($scholarshipApplication);
 
         return response()->json([
             'message' => 'Application approved successfully.',
+            'sms_status' => $smsStatus->value,
             'data' => new ScholarshipApplicationResource($scholarshipApplication),
         ]);
+    }
+
+    /**
+     * Text the applicant their admit card link again (super_admin only).
+     */
+    public function sendAdmitCardSms(Request $request, ScholarshipApplication $scholarshipApplication, AdmitCardSms $admitCardSms): JsonResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        if (! $scholarshipApplication->hasAdmitCard()) {
+            return $this->noAdmitCardResponse();
+        }
+
+        $smsStatus = $admitCardSms->send($scholarshipApplication);
+
+        return response()->json([
+            'message' => $smsStatus === MessageDeliveryStatus::Sent
+                ? 'Admit card SMS sent.'
+                : 'The admit card SMS could not be sent.',
+            'sms_status' => $smsStatus->value,
+            'data' => new ScholarshipApplicationResource($scholarshipApplication),
+        ]);
+    }
+
+    /**
+     * The data printed on an applicant's admit card (super_admin only).
+     */
+    public function admitCard(Request $request, ScholarshipApplication $scholarshipApplication, AdmitCard $admitCard): JsonResponse
+    {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        if (! $scholarshipApplication->hasAdmitCard()) {
+            return $this->noAdmitCardResponse();
+        }
+
+        return response()->json(['data' => $admitCard->forApplication($scholarshipApplication)]);
+    }
+
+    /**
+     * The same card for the applicant, opened with the private link from their SMS (public).
+     */
+    public function publicAdmitCard(string $token, AdmitCard $admitCard): JsonResponse
+    {
+        $application = ScholarshipApplication::query()
+            ->with('scholarship')
+            ->where('admit_card_token', $token)
+            ->first();
+
+        if (! $application?->hasAdmitCard()) {
+            abort(404, 'Admit card not found.');
+        }
+
+        return response()->json(['data' => $admitCard->forApplication($application)]);
+    }
+
+    private function noAdmitCardResponse(): JsonResponse
+    {
+        return response()->json([
+            'message' => 'Only approved exam applications with a roll number have an admit card.',
+        ], 422);
     }
 
     /**

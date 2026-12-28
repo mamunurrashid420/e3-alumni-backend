@@ -25,6 +25,8 @@ class Scholarship extends Model
         'exam_subjects',
         'exam_instructions',
         'results_published_on',
+        'convener_name',
+        'convener_signature',
     ];
 
     /**
@@ -36,6 +38,7 @@ class Scholarship extends Model
     {
         return [
             'is_active' => 'boolean',
+            'sort_order' => 'integer',
             'has_admit_card' => 'boolean',
             'exam_year' => 'integer',
             'exam_subjects' => 'array',

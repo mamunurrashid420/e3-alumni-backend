@@ -12,11 +12,16 @@ use App\Models\Scholarship;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ScholarshipController extends Controller
 {
+    private const CONVENER_SIGNATURE_DIR = 'scholarships/convener-signatures';
+
     /**
      * Display a listing. Public: active only. Super admin: all (optional filter).
      */
@@ -46,7 +51,12 @@ class ScholarshipController extends Controller
             abort(403, 'Forbidden.');
         }
 
-        $scholarship = Scholarship::create($request->validated());
+        $data = $request->safe()->except(['convener_signature']);
+        if ($request->hasFile('convener_signature')) {
+            $data['convener_signature'] = $this->storeConvenerSignature($request->file('convener_signature'));
+        }
+
+        $scholarship = Scholarship::create($data);
 
         return (new ScholarshipResource($scholarship))->response()->setStatusCode(201);
     }
@@ -74,7 +84,20 @@ class ScholarshipController extends Controller
             abort(403, 'Forbidden.');
         }
 
-        $scholarship->update($request->validated());
+        $data = $request->safe()->except(['convener_signature', 'remove_convener_signature']);
+        $oldSignature = null;
+        if ($request->hasFile('convener_signature') || $request->boolean('remove_convener_signature')) {
+            $oldSignature = $scholarship->convener_signature;
+            $data['convener_signature'] = $request->hasFile('convener_signature')
+                ? $this->storeConvenerSignature($request->file('convener_signature'))
+                : null;
+        }
+
+        $scholarship->update($data);
+
+        if ($oldSignature) {
+            Storage::disk('public')->delete($oldSignature);
+        }
 
         return response()->json([
             'data' => new ScholarshipResource($scholarship->fresh()),
@@ -100,6 +123,10 @@ class ScholarshipController extends Controller
 
         $scholarship->delete();
 
+        if ($scholarship->convener_signature) {
+            Storage::disk('public')->delete($scholarship->convener_signature);
+        }
+
         return response()->json(null, 204);
     }
 
@@ -116,6 +143,11 @@ class ScholarshipController extends Controller
         $this->applyListFilters($query, $request);
 
         return Excel::download(new ScholarshipsExport($query), 'scholarships-'.now()->format('Y-m-d').'.xlsx');
+    }
+
+    private function storeConvenerSignature(UploadedFile $file): string
+    {
+        return $file->storeAs(self::CONVENER_SIGNATURE_DIR, Str::random(40).'.'.$file->extension(), 'public');
     }
 
     /**

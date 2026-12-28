@@ -246,3 +246,12 @@ list editor looks; whether exam fields live in the existing scholarship dialog o
 - New form fields required only for exam scholarships; parent/guardian field removed from the form, column kept.
 - Photo served through an admin API route to avoid canvas tainting.
 - Footer contact/address text fixed in code, as in the client design.
+
+## Changes on 2026-12-28 (user request)
+
+- Replaces the "students downloading their own card / sending by SMS" non-goal: approval of an exam application texts
+  the applicant their roll number and a private link (`/admit-card/<token>` on the public site) where they download
+  the same PDF. Admins can resend. No SMS for rejections or scholarships without an exam.
+- Replaces blank signature lines: convener name + signature image are set per scholarship; President and Secretary
+  General come from the Executive Committee holder on the approval date (name only when no image is uploaded).
+- The card also prints Scholarship Name and Year. It shrinks slightly when a phone's wider font would overflow the page.

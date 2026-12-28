@@ -110,7 +110,7 @@ function baseApplication(Scholarship $scholarship): array
         'scholarship_id' => $scholarship->id,
         'applicant_name' => 'Rahim Uddin',
         'applicant_phone' => '01711111111',
-        'applicant_signature' => UploadedFile::fake()->image('s.png'),
+        'applicant_signature' => UploadedFile::fake()->image('s.jpg'),
     ];
 }
 
@@ -181,7 +181,7 @@ it('rejects unknown scholarship without a server error', function () {
         'scholarship_id' => 99999,
         'applicant_name' => 'Rahim Uddin',
         'applicant_phone' => '01711111111',
-        'applicant_signature' => UploadedFile::fake()->image('s.png'),
+        'applicant_signature' => UploadedFile::fake()->image('s.jpg'),
     ])->assertUnprocessable()
         ->assertJsonValidationErrors(['scholarship_id']);
 });

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class ScholarshipApplication extends Model
 {
@@ -60,6 +61,7 @@ class ScholarshipApplication extends Model
             'gender' => Gender::class,
             'roll_number' => 'integer',
             'certificate_serial' => 'integer',
+            'admit_card_sms_sent_at' => 'datetime',
         ];
     }
 
@@ -85,6 +87,29 @@ class ScholarshipApplication extends Model
     public function approvedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    /**
+     * Whether an admit card can be issued: approved, with a roll number, for a scholarship that has an exam.
+     */
+    public function hasAdmitCard(): bool
+    {
+        return $this->status === ScholarshipApplicationStatus::Approved
+            && $this->roll_number !== null
+            && $this->scholarship?->has_admit_card === true;
+    }
+
+    /**
+     * The unguessable code in this applicant's admit card link, created on first use and then kept.
+     */
+    public function ensureAdmitCardToken(): string
+    {
+        if ($this->admit_card_token === null) {
+            $this->admit_card_token = Str::random(20);
+            $this->save();
+        }
+
+        return $this->admit_card_token;
     }
 
     /**

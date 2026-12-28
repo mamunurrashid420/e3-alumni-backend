@@ -4,6 +4,7 @@ namespace App\Http\Resources\Api;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Storage;
 
 class ScholarshipResource extends JsonResource
 {
@@ -28,6 +29,12 @@ class ScholarshipResource extends JsonResource
             'exam_subjects' => $this->exam_subjects,
             'exam_instructions' => $this->exam_instructions,
             'results_published_on' => $this->results_published_on?->format('Y-m-d'),
+            'convener_name' => $this->convener_name,
+            // The bare signature image is for the admin form only; applicants get it drawn on their card.
+            'convener_signature' => $this->when(
+                (bool) $request->user()?->isSuperAdmin(),
+                fn () => $this->convener_signature ? Storage::disk('public')->url($this->convener_signature) : null,
+            ),
             'created_at' => $this->created_at->toIso8601String(),
             'updated_at' => $this->updated_at->toIso8601String(),
         ];

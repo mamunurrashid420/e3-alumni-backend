@@ -44,6 +44,7 @@ class ScholarshipApplicationResource extends JsonResource
             'approved_by' => $this->approved_by,
             'approved_at' => $this->approved_at?->toIso8601String(),
             'rejected_reason' => $this->rejected_reason,
+            'admit_card_sms_sent_at' => $this->admit_card_sms_sent_at?->toIso8601String(),
             'created_at' => $this->created_at->toIso8601String(),
             'updated_at' => $this->updated_at->toIso8601String(),
         ];
