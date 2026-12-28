@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\UpdateSiteSettingsRequest;
 use App\Http\Resources\Api\SiteSettingChangeResource;
+use App\Models\MemberType;
 use App\Models\SiteSettingChange;
+use App\Services\CertificateSignatories;
 use App\Services\MessageHtmlSanitizer;
 use App\Services\SiteSettings;
 use Illuminate\Http\JsonResponse;
@@ -22,12 +24,23 @@ class SiteSettingController extends Controller
     public function __construct(private SiteSettings $settings) {}
 
     /**
-     * All site settings (public).
+     * All site settings (public), with each leadership message's signature taken from today's holder of the post.
      */
-    public function show(): JsonResponse
+    public function show(CertificateSignatories $signatories): JsonResponse
     {
+        $data = $this->settings->toPublicArray();
+        $today = now('Asia/Dhaka')->toDateString();
+
+        foreach (['president' => MemberType::PRESIDENT, 'secretary_general' => MemberType::SECRETARY_GENERAL] as $role => $post) {
+            $data['leadership'][$role]['signature_url'] = $signatories->signatureUrlFor(
+                $post,
+                $today,
+                $data['leadership'][$role]['name'] ?? null,
+            );
+        }
+
         return response()->json([
-            'data' => $this->settings->toPublicArray(),
+            'data' => $data,
         ]);
     }
 

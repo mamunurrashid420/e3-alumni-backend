@@ -56,6 +56,29 @@ class CertificateSignatories
     }
 
     /**
+     * Public URL of the signature of whoever holds the post on the date, or null when there is no signature
+     * or the holder is not the person named (case and spacing ignored), so a new holder's signature never
+     * appears under a message still signed with the previous holder's name.
+     */
+    public function signatureUrlFor(string $postName, string $date, ?string $expectedName): ?string
+    {
+        $entry = $this->holderOn($postName, $date);
+
+        if (! $entry?->signature || $this->normalizeName($entry->displayName()) !== $this->normalizeName($expectedName)) {
+            return null;
+        }
+
+        $disk = Storage::disk('public');
+
+        return $disk->exists($entry->signature) ? $disk->url($entry->signature) : null;
+    }
+
+    private function normalizeName(?string $name): string
+    {
+        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', (string) $name)));
+    }
+
+    /**
      * Name plus the signature image as a data URL, so the browser can draw it into the PDF without a
      * cross-origin request and the file never needs a public address.
      *
