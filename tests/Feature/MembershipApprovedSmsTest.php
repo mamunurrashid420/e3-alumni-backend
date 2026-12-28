@@ -28,3 +28,26 @@ it('texts the member their password without writing it to the log', function () 
     expect($logged)->not->toBeEmpty()
         ->and(implode("\n", $logged))->not->toContain('hunter2-secret');
 });
+
+it('links to the site address from config, which still works when config is cached', function () {
+    config(['app.frontend_url' => 'https://site.test/']);
+
+    expect((new MembershipApprovedSms('hunter2-secret', 'G-2020-0001'))->toSms(new User))
+        ->toEndWith('Login at: https://site.test');
+
+    config(['app.frontend_url' => null]);
+
+    expect((new MembershipApprovedSms('hunter2-secret', 'G-2020-0001'))->toSms(new User))
+        ->toEndWith('Password: hunter2-secret');
+});
+
+it('keeps a record of the approval without the password', function () {
+    Http::fake(['api.bdbulksms.net/*' => Http::response([['status' => 'SENT']])]);
+    $member = User::factory()->create(['phone' => '01711111111']);
+
+    $member->notify(new MembershipApprovedSms('hunter2-secret', 'G-2020-0001'));
+
+    $record = $member->notifications()->sole();
+    expect($record->data['member_id'])->toBe('G-2020-0001')
+        ->and(json_encode($record->data))->not->toContain('hunter2-secret');
+});

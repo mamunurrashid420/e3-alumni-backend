@@ -35,23 +35,23 @@ class MembershipApprovedSms extends Notification
     {
         $message = "Congratulations! Your membership application has been approved.\n";
         $message .= "Member ID: {$this->memberId}\n";
-        $message .= "Password: {$this->password}\n";
-        $message .= 'Login at: '.env('FRONTEND_URL', 'your-portal-url');
+        $message .= "Password: {$this->password}";
 
-        return $message;
+        $site = rtrim((string) config('app.frontend_url'), '/');
+
+        return $site === '' ? $message : $message."\nLogin at: ".$site;
     }
 
     /**
-     * Get the array representation of the notification.
+     * Get the array representation of the notification. This is stored in the database, so it leaves the password out.
      *
      * @return array<string, mixed>
      */
     public function toArray(object $notifiable): array
     {
         $message = "Your membership application has been approved!\n\n";
-        $message .= "Member ID: {$this->memberId}\n";
-        $message .= "Password: {$this->password}\n\n";
-        $message .= 'Please login using your phone number and this password.';
+        $message .= "Member ID: {$this->memberId}\n\n";
+        $message .= 'Your password was sent to you separately.';
 
         return [
             'type' => 'membership_approved',
