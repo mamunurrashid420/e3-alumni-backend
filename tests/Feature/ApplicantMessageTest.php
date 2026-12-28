@@ -16,7 +16,7 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     Storage::fake('public');
     Mail::fake();
-    Http::fake(['api.bdbulksms.net/*' => Http::response('{"status":"SENT"}')]);
+    Http::fake(['api.bdbulksms.net/*' => Http::response([['status' => 'SENT', 'statusmsg' => 'SMS Sent Successfully']])]);
     config(['services.bdbulksms.token' => 'test-token']);
 });
 

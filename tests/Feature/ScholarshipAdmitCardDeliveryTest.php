@@ -17,7 +17,8 @@ beforeEach(function () {
     Storage::fake('public');
     config(['services.bdbulksms.token' => 'test-token', 'app.frontend_url' => 'https://site.test/']);
     Http::preventStrayRequests();
-    Http::fake(['api.bdbulksms.net/*' => Http::response('ok')]);
+    $this->smsReply = [['status' => 'SENT', 'statusmsg' => 'SMS Sent Successfully']];
+    Http::fake(['api.bdbulksms.net/*' => fn () => Http::response($this->smsReply)]);
     $this->admin = User::factory()->superAdmin()->create();
 });
 
@@ -90,6 +91,18 @@ it('sends nothing for a scholarship without an exam or for a rejection', functio
 
 it('keeps the approval when the sms fails', function () {
     config(['services.bdbulksms.token' => null]);
+    $application = cardCandidate(cardScholarship());
+
+    $this->actingAs($this->admin, 'sanctum')
+        ->postJson("/api/scholarship-applications/{$application->id}/approve")
+        ->assertSuccessful()
+        ->assertJsonPath('sms_status', 'FAILED')
+        ->assertJsonPath('data.status', 'APPROVED')
+        ->assertJsonPath('data.admit_card_sms_sent_at', null);
+});
+
+it('reports a failure when the provider refuses the message', function () {
+    $this->smsReply = [['status' => 'FAILED', 'statusmsg' => '+8801711111111 Invalid Number']];
     $application = cardCandidate(cardScholarship());
 
     $this->actingAs($this->admin, 'sanctum')

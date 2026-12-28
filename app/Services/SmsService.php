@@ -21,7 +21,7 @@ class SmsService
      *
      * @param  string  $to  Recipient phone number(s)
      * @param  string  $message  The message content
-     * @return bool Success status
+     * @return bool Whether the provider accepted it for every recipient (not proof that the phone received it)
      */
     public function sendSms(string $to, string $message): bool
     {
@@ -46,21 +46,22 @@ class SmsService
                 ])
                 ->post($this->url, $data);
 
-            if ($response->successful()) {
-                $result = $response->body();
-                Log::info('SMS sent successfully.', [
-                    'to' => $to,
-                    'response' => $result,
-                ]);
+            // The provider answers HTTP 200 even when it refuses a message, so only `status` can be trusted.
+            // Its reply repeats the message text (which can hold a password) and the token: log neither.
+            $replies = $response->collect();
+            $context = [
+                'to' => $to,
+                'http_status' => $response->status(),
+                'reason' => $this->withoutToken($replies->pluck('statusmsg')->filter()->implode('; ')),
+            ];
+
+            if ($response->successful() && $replies->isNotEmpty() && $replies->every(fn ($reply) => data_get($reply, 'status') === 'SENT')) {
+                Log::info('SMS sent successfully.', $context);
 
                 return true;
             }
 
-            Log::error('SMS sending failed.', [
-                'to' => $to,
-                'status' => $response->status(),
-                'response' => $response->body(),
-            ]);
+            Log::error('SMS sending failed.', $context);
 
             return false;
         } catch (\Exception $e) {
@@ -71,5 +72,10 @@ class SmsService
 
             return false;
         }
+    }
+
+    private function withoutToken(string $text): string
+    {
+        return str_replace($this->token, '[token]', $text);
     }
 }
