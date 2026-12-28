@@ -49,7 +49,7 @@ function cardCandidate(Scholarship $scholarship): ScholarshipApplication
     ]);
 }
 
-it('texts the applicant a roll number and private link on approval', function () {
+it('texts the applicant a nomination message and private link on approval', function () {
     $application = cardCandidate(cardScholarship());
 
     $this->actingAs($this->admin, 'sanctum')
@@ -64,7 +64,9 @@ it('texts the applicant a roll number and private link on approval', function ()
 
     Http::assertSentCount(1);
     Http::assertSent(fn (SmsRequest $request) => $request['to'] === '01711111111'
-        && str_contains($request['message'], 'Roll No: 0001')
+        && str_contains($request['message'], 'You have been nominated for the scholarship exam.')
+        && ! str_contains($request['message'], 'Roll No')
+        && ! str_contains($request['message'], 'approved')
         && str_contains($request['message'], "https://site.test/admit-card/{$application->admit_card_token}")
         // One plain-text SMS part: no Bangla, at most 160 characters.
         && mb_check_encoding($request['message'], 'ASCII')

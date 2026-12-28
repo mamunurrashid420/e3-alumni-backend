@@ -32,8 +32,7 @@ class AdmitCardSms
 
         // Plain English only, and no name: one Bangla letter would split the text into several paid parts.
         $sent = $this->sms->sendSms($application->applicant_phone, sprintf(
-            "JSSAA scholarship exam: you are approved.\nRoll No: %s\nAdmit card: %s",
-            str_pad((string) $application->roll_number, 4, '0', STR_PAD_LEFT),
+            "JSSAA: You have been nominated for the scholarship exam.\nDownload your admit card: %s",
             $link,
         ));
 
