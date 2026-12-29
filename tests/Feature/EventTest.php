@@ -98,7 +98,7 @@ it('registers member for open event', function () {
     $event = Event::factory()->open()->create();
 
     $response = $this->actingAs($member, 'sanctum')
-        ->postJson("/api/events/{$event->id}/register", ['ssc_jsc' => 'SSC 2000']);
+        ->postJson("/api/events/{$event->id}/register", ['ssc_jsc' => 'SSC 2000', 'photo' => UploadedFile::fake()->image('me.jpg')]);
 
     $response->assertCreated()->assertJson(['message' => 'Registered successfully.']);
     $this->assertDatabaseHas('event_registrations', ['event_id' => $event->id, 'user_id' => $member->id]);
@@ -108,7 +108,6 @@ it('registers member with guests, guest details and payment document', function 
     Storage::fake('public');
     $member = User::factory()->member()->create(['member_id' => 'G-2000-0002', 'name' => 'Jane Doe', 'phone' => '+8801798765432']);
     $event = Event::factory()->open()->withFees(500, 500)->create();
-    $guestFeeId = $event->fresh()->fees->firstWhere('name', 'Guest')->id;
 
     $file = UploadedFile::fake()->create('payment.pdf', 100, 'application/pdf');
 
@@ -118,7 +117,8 @@ it('registers member with guests, guest details and payment document', function 
             'phone' => '+8801798765432',
             'address' => '456 Road, Chittagong',
             'ssc_jsc' => 'SSC 2005',
-            'counts' => [$guestFeeId => 2],
+            'guests' => 2,
+            'photo' => UploadedFile::fake()->image('me.jpg'),
             'guest_details' => 'Spouse, Child',
             'payment_document' => $file,
         ]);
@@ -147,9 +147,12 @@ it('returns 401 when unauthenticated user tries to register', function () {
 });
 
 it('registers guest for open event without auth', function () {
-    $event = Event::factory()->open()->create();
+    Storage::fake('public');
+    $event = Event::factory()->open()->withFees(500, 1000, ['Ex-student' => 800])->create()->fresh();
 
     $response = $this->postJson("/api/events/{$event->id}/register-guest", [
+        'participant_fee_id' => $event->fees->firstWhere('name', 'Ex-student')->id,
+        'photo' => UploadedFile::fake()->image('me.jpg'),
         'name' => 'Guest User',
         'phone' => '+8801712345678',
         'address' => '123 Street, Dhaka',
@@ -168,9 +171,15 @@ it('registers guest for open event without auth', function () {
 });
 
 it('registers guest without ssc_jsc on a competition event', function () {
-    $event = Event::factory()->open()->create(['kind' => EventKind::Sports]);
+    Storage::fake('public');
+    $event = Event::factory()->open()->withFees(500, 1000, ['Ex-student' => 800])->create(['kind' => EventKind::Sports])->fresh();
 
     $response = $this->postJson("/api/events/{$event->id}/register-guest", [
+        'participant_fee_id' => $event->fees->firstWhere('name', 'Ex-student')->id,
+        'photo' => UploadedFile::fake()->image('me.jpg'),
+        'team_name' => 'Jahapur XI',
+        'team_member_count' => 1,
+        'team_photo' => UploadedFile::fake()->image('team.jpg'),
         'name' => 'Guest User',
         'phone' => '+8801712345678',
         'address' => '123 Street, Dhaka',
@@ -212,7 +221,7 @@ it('forbids registration when user has no member_id', function () {
     $event = Event::factory()->open()->create();
 
     $response = $this->actingAs($user, 'sanctum')
-        ->postJson("/api/events/{$event->id}/register");
+        ->postJson("/api/events/{$event->id}/register", ['photo' => UploadedFile::fake()->image('me.jpg')]);
 
     $response->assertForbidden();
 });
@@ -236,7 +245,7 @@ it('returns 422 when registration period has ended', function () {
     ]);
 
     $response = $this->actingAs($member, 'sanctum')
-        ->postJson("/api/events/{$event->id}/register");
+        ->postJson("/api/events/{$event->id}/register", ['photo' => UploadedFile::fake()->image('me.jpg')]);
 
     $response->assertUnprocessable()->assertJsonFragment(['message' => 'Registration period has ended for this event.']);
 });
@@ -253,6 +262,8 @@ it('returns 422 when guest registration and registration period has ended', func
         'phone' => '+8801712345678',
         'address' => '123 Street, Dhaka',
         'ssc_jsc' => 'SSC 2010',
+        'participant_fee_id' => $event->fees->first()->id,
+        'photo' => UploadedFile::fake()->image('me.jpg'),
     ]);
 
     $response->assertUnprocessable()->assertJsonFragment(['message' => 'Registration period has ended for this event.']);
@@ -264,7 +275,7 @@ it('returns 422 when already registered', function () {
     EventRegistration::create(['event_id' => $event->id, 'user_id' => $member->id, 'registered_at' => now()]);
 
     $response = $this->actingAs($member, 'sanctum')
-        ->postJson("/api/events/{$event->id}/register");
+        ->postJson("/api/events/{$event->id}/register", ['photo' => UploadedFile::fake()->image('me.jpg')]);
 
     $response->assertUnprocessable();
 });

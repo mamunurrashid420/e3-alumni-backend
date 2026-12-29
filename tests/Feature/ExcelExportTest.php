@@ -17,9 +17,13 @@ use App\Models\SubCommitteeMember;
 use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
 
 uses(RefreshDatabase::class);
+
+beforeEach(fn () => Storage::fake('public'));
 
 dataset('export endpoints', [
     'membership applications' => ['/api/membership-applications/export', 'membership-applications'],
@@ -171,8 +175,9 @@ it('exports one count column per fee row', function () {
     Excel::fake();
     $superAdmin = User::factory()->superAdmin()->create();
     $event = Event::factory()->open()->withFees(500, 1000, ['Ex-student' => 800])->create(['kind' => EventKind::Picnic])->fresh();
-    $guestId = $event->fees->firstWhere('name', 'Guest')->id;
     $this->postJson("/api/events/{$event->id}/register-guest", [
+        'participant_fee_id' => $event->fees->firstWhere('name', 'Ex-student')->id,
+        'photo' => UploadedFile::fake()->image('me.jpg'),
         'name' => 'Rahim',
         'phone' => '01711111111',
         'address' => 'Jahapur',
@@ -180,7 +185,7 @@ it('exports one count column per fee row', function () {
         'father_name' => 'Karim',
         'email' => 'rahim@example.com',
         'workplace' => 'Jahapur School',
-        'counts' => [$guestId => 2],
+        'guests' => 2,
     ])->assertCreated();
 
     $this->actingAs($superAdmin, 'sanctum')->get("/api/events/{$event->id}/registrations/export")->assertOk();
@@ -190,11 +195,13 @@ it('exports one count column per fee row', function () {
 
         return $rows[0]['Guest count'] === 2
             && $rows[0]['Member count'] === 0
-            && $rows[0]['Ex-student count'] === 0
-            && $rows[0]['Fee Breakdown'] === 'Guest ×2 @ 1000.00'
+            && $rows[0]['Ex-student count'] === 1
+            && $rows[0]['Participant Type'] === 'Ex-student'
+            && str_contains($rows[0]['Photo'], '/photos/participant_')
+            && $rows[0]['Fee Breakdown'] === 'Ex-student ×1 @ 800.00; Guest ×2 @ 1000.00'
             && $rows[0]["Father's Name"] === 'Karim'
             && $rows[0]['SSC/JSC Batch'] === 'SSC 2005'
-            && $rows[0]['Total Fees'] === '2000.00'
+            && $rows[0]['Total Fees'] === '2800.00'
             && $rows[0]['Email'] === 'rahim@example.com'
             && $rows[0]['Workplace'] === 'Jahapur School'
             && $rows[0]['Permanent Address'] === 'Jahapur'
@@ -206,8 +213,10 @@ it('exports one count column per fee row', function () {
 it('keeps stored fields after the event kind changes', function () {
     Excel::fake();
     $superAdmin = User::factory()->superAdmin()->create();
-    $event = Event::factory()->open()->withFees(500, 1000)->create(['kind' => EventKind::Picnic]);
+    $event = Event::factory()->open()->withFees(500, 1000, ['Ex-student' => 800])->create(['kind' => EventKind::Picnic])->fresh();
     $this->postJson("/api/events/{$event->id}/register-guest", [
+        'participant_fee_id' => $event->fees->firstWhere('name', 'Ex-student')->id,
+        'photo' => UploadedFile::fake()->image('me.jpg'),
         'name' => 'Rahim',
         'phone' => '01711111111',
         'address' => 'Jahapur',
@@ -221,6 +230,30 @@ it('keeps stored fields after the event kind changes', function () {
 
     Excel::assertDownloaded("event-{$event->id}-registrations-".now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
         return exportRows($export)[0]['SSC/JSC Batch'] === 'SSC 2005';
+    });
+});
+
+it('exports the team under the name the admin gave it', function () {
+    Excel::fake();
+    $event = Event::factory()->create(['kind' => EventKind::Sports, 'team_label' => 'House']);
+    $registration = EventRegistration::create([
+        'event_id' => $event->id, 'name' => 'Rahim', 'team_name' => 'Padma', 'institute_name' => 'Jahapur School',
+        'team_member_count' => 3, 'registered_at' => now(),
+    ]);
+    $registration->teamMembers()->createMany([
+        ['name' => 'Karim', 'phone' => '01722222222', 'father_name' => 'Abdul', 'email' => 'karim@example.com'],
+        ['name' => 'Salam', 'phone' => '01733333333', 'sort_order' => 1],
+    ]);
+
+    $this->actingAs(User::factory()->superAdmin()->create(), 'sanctum')->get("/api/events/{$event->id}/registrations/export")->assertOk();
+
+    Excel::assertDownloaded("event-{$event->id}-registrations-".now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
+        $row = exportRows($export)[0];
+
+        return $row['House Name'] === 'Padma'
+            && $row['Institute'] === 'Jahapur School'
+            && $row['People in House'] === 3
+            && $row['House Members'] === 'Karim (01722222222), father: Abdul, karim@example.com; Salam (01733333333)';
     });
 });
 
@@ -343,8 +376,10 @@ it('keeps every export column when headings repeat', function () {
 it('exports the souvenir columns in the client order', function () {
     Excel::fake();
     $superAdmin = User::factory()->superAdmin()->create();
-    $event = Event::factory()->open()->withFees(500, 1000)->create(['kind' => EventKind::Picnic])->fresh();
+    $event = Event::factory()->open()->withFees(500, 1000, ['Ex-student' => 800])->create(['kind' => EventKind::Picnic])->fresh();
     $this->postJson("/api/events/{$event->id}/register-guest", [
+        'participant_fee_id' => $event->fees->firstWhere('name', 'Ex-student')->id,
+        'photo' => UploadedFile::fake()->image('me.jpg'),
         'name' => 'Rahim',
         'father_name' => 'Karim',
         'ssc_jsc' => 'SSC 2005',

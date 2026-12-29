@@ -30,6 +30,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Throwable;
 
 class EventController extends Controller
 {
@@ -105,7 +106,7 @@ class EventController extends Controller
         $user = $request->user();
         $profile = $user->load('memberProfile')->memberProfile;
         $data = $request->validated();
-        $pricing = $this->pricing->price($event, (array) $request->input('counts', []), true);
+        $participant = $this->pricing->participantFee($event, null, true);
 
         $profileBatch = match (true) {
             $profile?->ssc_year !== null => 'SSC '.$profile->ssc_year,
@@ -116,7 +117,7 @@ class EventController extends Controller
             ->filter(fn (?string $part): bool => filled($part))
             ->implode(', ');
 
-        $this->storeRegistration($request, $event, $pricing, [
+        $this->storeRegistration($request, $event, $participant, [
             'user_id' => $user->id,
             'name' => $data['name'] ?? $user->name,
             'father_name' => $data['father_name'] ?? $profile?->father_name,
@@ -128,6 +129,7 @@ class EventController extends Controller
             'ssc_jsc' => $data['ssc_jsc'] ?? $profileBatch,
             'occupation' => $data['occupation'] ?? ($profileOccupation !== '' ? Str::limit($profileOccupation, 255, '') : null),
             'team_name' => $data['team_name'] ?? null,
+            'institute_name' => $data['institute_name'] ?? null,
             'team_member_count' => $data['team_member_count'] ?? null,
             'notes' => $data['notes'] ?? null,
             'guest_details' => $data['guest_details'] ?? null,
@@ -145,7 +147,7 @@ class EventController extends Controller
             abort(401, 'Unauthenticated.');
         }
 
-        $event->registrations()->where('user_id', $request->user()->id)->delete();
+        $event->registrations()->where('user_id', $request->user()->id)->get()->each->delete();
 
         return response()->json(null, 204);
     }
@@ -164,9 +166,9 @@ class EventController extends Controller
         }
 
         $data = $request->validated();
-        $pricing = $this->pricing->price($event, (array) $request->input('counts', []), false);
+        $participant = $this->pricing->participantFee($event, (int) $data['participant_fee_id'], false);
 
-        $this->storeRegistration($request, $event, $pricing, [
+        $this->storeRegistration($request, $event, $participant, [
             'user_id' => null,
             'name' => $data['name'],
             'father_name' => $data['father_name'] ?? null,
@@ -178,6 +180,7 @@ class EventController extends Controller
             'ssc_jsc' => $data['ssc_jsc'] ?? null,
             'occupation' => $data['occupation'] ?? null,
             'team_name' => $data['team_name'] ?? null,
+            'institute_name' => $data['institute_name'] ?? null,
             'team_member_count' => $data['team_member_count'] ?? null,
             'notes' => $data['notes'] ?? null,
             'guest_details' => $data['guest_details'] ?? null,
@@ -264,46 +267,75 @@ class EventController extends Controller
     }
 
     /**
-     * Save a priced registration with its fee lines and optional payment document. Fields that do
-     * not belong to the event's form (team fields on gatherings, batch, occupation and workplace on
-     * competitions) are dropped; gatherings must end up with an SSC/JSC batch.
+     * Price and save a registration with its fee lines, team members and files. Fields that do not
+     * belong to the event's form (team fields on gatherings, batch, occupation and workplace on
+     * competitions) are dropped. Files are removed again when saving fails.
      *
-     * @param  array{lines: list<array<string, mixed>>, total: string, own_amount: string, people: int}  $pricing
      * @param  array<string, mixed>  $attributes
      *
      * @throws ValidationException
      */
-    private function storeRegistration(Request $request, Event $event, array $pricing, array $attributes): void
+    private function storeRegistration(StoreEventRegistrationRequest|StoreEventGuestRegistrationRequest $request, Event $event, EventFee $participant, array $attributes): void
     {
-        if ($event->kind->isCompetition()) {
+        $isCompetition = $event->kind->isCompetition();
+        $needsBatch = $participant->type === EventFeeType::Member || $participant->needs_batch;
+
+        if ($isCompetition) {
             $attributes['ssc_jsc'] = null;
             $attributes['occupation'] = null;
             $attributes['workplace'] = null;
         } else {
             $attributes['team_name'] = null;
+            $attributes['institute_name'] = null;
             $attributes['team_member_count'] = null;
-            if (blank($attributes['ssc_jsc'])) {
+            if ($needsBatch && blank($attributes['ssc_jsc'])) {
                 throw ValidationException::withMessages(['ssc_jsc' => 'The SSC/JSC batch is required.']);
             }
         }
 
-        $paymentPath = null;
-        if ($request->hasFile('payment_document')) {
-            $file = $request->file('payment_document');
-            $filename = 'payment_'.Str::random(20).'.'.$file->getClientOriginalExtension();
-            $paymentPath = $file->storeAs('events/registrations/'.$event->id, $filename, 'public');
-        }
+        $guests = (int) $request->validated('guests', 0);
+        $pricing = $this->pricing->price($event, $participant, $guests);
+        $teamMembers = $isCompetition ? array_values($request->validated('team_members') ?? []) : [];
 
-        DB::transaction(function () use ($event, $pricing, $attributes, $paymentPath): void {
-            $registration = $event->registrations()->create($attributes + [
-                'registered_at' => now(),
-                'guest_count' => max(0, $pricing['people'] - 1),
-                'participant_fee' => $pricing['own_amount'],
-                'total_fees' => $pricing['total'],
-                'payment_document_path' => $paymentPath,
-            ]);
-            $registration->feeLines()->createMany($pricing['lines']);
-        });
+        $photoDirectory = EventRegistration::photoDirectory($event->id);
+        $files = [
+            'payment_document_path' => $this->storeUpload($request, 'payment_document', 'events/registrations/'.$event->id, 'payment_'),
+            'photo' => $this->storeUpload($request, 'photo', $photoDirectory, 'participant_'),
+            'team_photo' => $isCompetition ? $this->storeUpload($request, 'team_photo', $photoDirectory, 'team_') : null,
+            'institute_photo' => $isCompetition ? $this->storeUpload($request, 'institute_photo', $photoDirectory, 'institute_') : null,
+        ];
+
+        try {
+            DB::transaction(function () use ($event, $participant, $pricing, $guests, $attributes, $files, $teamMembers): void {
+                $registration = $event->registrations()->create($attributes + $files + [
+                    'participant_type' => $participant->name,
+                    'registered_at' => now(),
+                    'guest_count' => $guests,
+                    'participant_fee' => $pricing['own_amount'],
+                    'total_fees' => $pricing['total'],
+                ]);
+                $registration->feeLines()->createMany($pricing['lines']);
+                $registration->teamMembers()->createMany(array_map(
+                    fn (array $member, int $index): array => $member + ['sort_order' => $index],
+                    $teamMembers,
+                    array_keys($teamMembers),
+                ));
+            });
+        } catch (Throwable $e) {
+            Storage::disk('public')->delete(array_filter($files));
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Store one uploaded file under a random name, or return null when it was not sent.
+     */
+    private function storeUpload(Request $request, string $field, string $directory, string $prefix): ?string
+    {
+        $file = $request->file($field);
+
+        return $file?->storeAs($directory, $prefix.Str::random(20).'.'.$file->extension(), 'public') ?: null;
     }
 
     /**
@@ -332,6 +364,7 @@ class EventController extends Controller
             }
 
             $values['name'] = trim((string) $fee['name']);
+            $values['needs_batch'] = filter_var($fee['needs_batch'] ?? false, FILTER_VALIDATE_BOOLEAN);
             if (! empty($fee['id'])) {
                 $row = $existing->first(fn (EventFee $f): bool => $f->id === (int) $fee['id'] && $f->type === EventFeeType::Extra);
                 if (! $row) {
@@ -391,6 +424,7 @@ class EventController extends Controller
             Storage::disk('public')->delete($photo->path);
         }
         $event->delete();
+        Storage::disk('public')->deleteDirectory(EventRegistration::photoDirectory($event->id));
 
         return response()->json(null, 204);
     }
@@ -405,7 +439,7 @@ class EventController extends Controller
             abort(403, 'Forbidden.');
         }
 
-        $query = $event->registrations()->with(['user', 'feeLines'])->orderBy('registered_at', 'desc');
+        $query = $event->registrations()->with(['user.memberProfile', 'feeLines', 'teamMembers'])->orderBy('registered_at', 'desc');
 
         if ($request->boolean('all')) {
             $registrations = $query->get();
@@ -460,7 +494,7 @@ class EventController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $query = EventRegistration::query()->where('event_id', $event->id)->with(['user', 'feeLines'])->orderBy('registered_at', 'desc');
+        $query = EventRegistration::query()->where('event_id', $event->id)->with(['user.memberProfile', 'feeLines', 'teamMembers'])->orderBy('registered_at', 'desc');
 
         return Excel::download(new EventRegistrationsExport($query, $event), 'event-'.$event->id.'-registrations-'.now()->format('Y-m-d').'.xlsx');
     }

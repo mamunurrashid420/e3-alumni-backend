@@ -19,6 +19,7 @@ class EventFeeResource extends JsonResource
             'type' => $this->type->value,
             'name' => $this->name,
             'amount' => (float) $this->amount,
+            'needs_batch' => $this->needs_batch,
         ];
     }
 }

@@ -28,6 +28,7 @@ class EventListResource extends JsonResource
             'kind' => $this->kind?->value,
             'kind_label' => $this->kind?->label(),
             'is_competition' => (bool) $this->kind?->isCompetition(),
+            'team_label' => $this->team_label,
             'fees' => EventFeeResource::collection($this->whenLoaded('fees')),
             'cover_photo' => $this->cover_photo ? Storage::disk('public')->url($this->cover_photo) : null,
             'registration_count' => $this->whenCounted('registrations'),

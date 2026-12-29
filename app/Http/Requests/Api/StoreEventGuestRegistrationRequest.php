@@ -2,10 +2,8 @@
 
 namespace App\Http\Requests\Api;
 
-use App\Models\Event;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StoreEventGuestRegistrationRequest extends FormRequest
 {
@@ -26,18 +24,13 @@ class StoreEventGuestRegistrationRequest extends FormRequest
      */
     public function rules(): array
     {
-        $rules = $this->registrationRules();
-        $rules['ssc_jsc'][] = Rule::requiredIf(function (): bool {
-            $event = $this->route('event');
-
-            return $event instanceof Event && ! $event->kind->isCompetition();
-        });
-
         return [
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', 'max:50'],
             'address' => ['required', 'string', 'max:1000'],
-            ...$rules,
+            'participant_fee_id' => ['required', 'integer'],
+            'photo' => ['required', ...self::PHOTO_RULES],
+            ...$this->registrationRules(),
         ];
     }
 }

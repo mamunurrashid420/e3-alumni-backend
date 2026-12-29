@@ -87,9 +87,10 @@ it('stores an event with kind and fee list', function () {
         'fees' => [
             ['type' => 'member', 'amount' => 500],
             ['type' => 'guest', 'amount' => 1000],
-            ['type' => 'extra', 'name' => 'Ex-student', 'amount' => 800],
-            ['type' => 'extra', 'name' => 'Child (under 3)', 'amount' => 0],
+            ['type' => 'extra', 'name' => 'Ex-student', 'amount' => 800, 'needs_batch' => '1'],
+            ['type' => 'extra', 'name' => 'Teacher', 'amount' => 0, 'needs_batch' => '0'],
         ],
+        'team_label' => 'House',
     ]));
 
     $response->assertCreated()
@@ -100,6 +101,9 @@ it('stores an event with kind and fee list', function () {
         ->assertJsonPath('data.fees.0.name', 'Member')
         ->assertJsonPath('data.fees.0.amount', 500)
         ->assertJsonPath('data.fees.2.name', 'Ex-student')
+        ->assertJsonPath('data.fees.2.needs_batch', true)
+        ->assertJsonPath('data.fees.3.needs_batch', false)
+        ->assertJsonPath('data.team_label', 'House')
         ->assertJsonPath('data.fees.3.amount', 0);
 });
 

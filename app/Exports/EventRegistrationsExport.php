@@ -5,6 +5,7 @@ namespace App\Exports;
 use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\EventRegistrationFee;
+use App\Models\EventTeamMember;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -32,8 +33,11 @@ class EventRegistrationsExport extends AdminListExport
                 ->sum('count');
         }
 
+        $team = $this->event->team_label ?? 'Team';
+
         return [
             'ID' => fn (EventRegistration $r): mixed => $r->id,
+            'Participant Type' => fn (EventRegistration $r): string => $r->participantTypeName(),
             'Name' => fn (EventRegistration $r): mixed => $r->name ?? $r->user?->name,
             'Member ID' => fn (EventRegistration $r): mixed => $r->user?->member_id,
             'Email' => fn (EventRegistration $r): mixed => $r->email ?? $r->user?->email,
@@ -44,8 +48,19 @@ class EventRegistrationsExport extends AdminListExport
             'SSC/JSC Batch' => fn (EventRegistration $r): mixed => $r->ssc_jsc,
             'Occupation' => fn (EventRegistration $r): mixed => $r->occupation,
             'Workplace' => fn (EventRegistration $r): mixed => $r->workplace,
-            'Team / Institute' => fn (EventRegistration $r): mixed => $r->team_name,
-            'Team Members' => fn (EventRegistration $r): mixed => $r->team_member_count,
+            'Photo' => fn (EventRegistration $r): mixed => $this->fileUrl($r->photoPath()),
+            "{$team} Name" => fn (EventRegistration $r): mixed => $r->team_name,
+            'Institute' => fn (EventRegistration $r): mixed => $r->institute_name,
+            "People in {$team}" => fn (EventRegistration $r): mixed => $r->team_member_count,
+            "{$team} Members" => fn (EventRegistration $r): string => $r->teamMembers
+                ->map(fn (EventTeamMember $m): string => implode(', ', array_filter([
+                    "{$m->name} ({$m->phone})",
+                    $m->father_name ? "father: {$m->father_name}" : null,
+                    $m->email,
+                ])))
+                ->implode('; '),
+            "{$team} Photo" => fn (EventRegistration $r): mixed => $this->fileUrl($r->team_photo),
+            'Institute Photo' => fn (EventRegistration $r): mixed => $this->fileUrl($r->institute_photo),
             ...$feeCounts,
             'Fee Breakdown' => fn (EventRegistration $r): string => $r->feeLines
                 ->map(fn (EventRegistrationFee $line): string => "{$line->name} ×{$line->count} @ {$line->amount}")

@@ -9,90 +9,75 @@ use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Prices an event registration from the event's fee list. The browser only sends a count per
- * fee row; amounts and the total always come from here.
+ * Prices an event registration from the event's fee list. The browser only sends which participant
+ * type was chosen and how many guests come along; amounts and the total always come from here.
  */
 class EventRegistrationPricing
 {
     /**
-     * Build the fee lines and total for a registration.
-     *
-     * Members always count once on the Member row; non-members cannot use it and count themselves
-     * in the Guest row (at least 1). Extra rows are people the registrant brings.
-     *
-     * @param  array<int|string, int|string|null>  $counts  event_fee_id => count
-     * @return array{lines: list<array{event_fee_id: int, name: string, amount: string, count: int, subtotal: string}>, total: string, own_amount: string, people: int}
+     * The fee row the registrant pays for themselves: always Member for a logged-in member, otherwise
+     * the participant type they chose from the admin's rows. Guest is only for people brought along.
      *
      * @throws ValidationException
      */
-    public function price(Event $event, array $counts, bool $asMember): array
+    public function participantFee(Event $event, ?int $feeId, bool $asMember): EventFee
     {
         /** @var Collection<int, EventFee> $fees */
         $fees = $event->fees()->get();
-        $feeIds = $fees->pluck('id')->all();
 
-        foreach (array_keys($counts) as $feeId) {
-            if (! in_array((int) $feeId, $feeIds, true)) {
-                throw ValidationException::withMessages([
-                    'counts' => "This event's fees have changed. Please reload the page and try again.",
-                ]);
-            }
+        if ($asMember) {
+            return $fees->firstWhere('type', EventFeeType::Member)
+                ?? throw ValidationException::withMessages(['participant_fee_id' => 'This event has no Member fee.']);
         }
 
-        $lines = [];
-        $totalPoisha = 0;
-        $people = 0;
-        $ownAmount = '0.00';
+        $fee = $fees->firstWhere('id', $feeId);
+        $problem = match ($fee?->type) {
+            EventFeeType::Extra => null,
+            EventFeeType::Member => 'Log in as a member to use the Member fee.',
+            EventFeeType::Guest => 'Choose a participant type.',
+            null => "This event's fees have changed. Please reload the page and try again.",
+        };
+        if ($problem !== null) {
+            throw ValidationException::withMessages(['participant_fee_id' => $problem]);
+        }
 
-        foreach ($fees as $fee) {
-            $requested = $counts[$fee->id] ?? null;
-            $count = $requested === null || $requested === '' ? null : (int) $requested;
+        return $fee;
+    }
 
-            if ($fee->type === EventFeeType::Member) {
-                if ($asMember) {
-                    $count = 1;
-                    $ownAmount = $fee->amount;
-                } elseif ($count !== null && $count > 0) {
-                    throw ValidationException::withMessages([
-                        "counts.{$fee->id}" => 'Log in as a member to use the Member fee.',
-                    ]);
-                }
-            }
+    /**
+     * Build the fee lines and total: the registrant once, then their guests.
+     *
+     * @return array{lines: list<array{event_fee_id: int, name: string, amount: string, count: int, subtotal: string}>, total: string, own_amount: string}
+     */
+    public function price(Event $event, EventFee $participant, int $guests): array
+    {
+        $lines = [$this->line($participant, 1)];
 
-            if ($fee->type === EventFeeType::Guest && ! $asMember) {
-                $count ??= 1;
-                if ($count < 1) {
-                    throw ValidationException::withMessages([
-                        "counts.{$fee->id}" => 'At least one guest (you) is required.',
-                    ]);
-                }
-                $ownAmount = $fee->amount;
-            }
-
-            $count ??= 0;
-            if ($count < 1) {
-                continue;
-            }
-
-            $amountPoisha = $this->toPoisha($fee->amount);
-            $subtotalPoisha = $amountPoisha * $count;
-            $totalPoisha += $subtotalPoisha;
-            $people += $count;
-
-            $lines[] = [
-                'event_fee_id' => $fee->id,
-                'name' => $fee->name,
-                'amount' => $this->fromPoisha($amountPoisha),
-                'count' => $count,
-                'subtotal' => $this->fromPoisha($subtotalPoisha),
-            ];
+        $guestFee = $guests > 0 ? $event->fees()->where('type', EventFeeType::Guest)->first() : null;
+        if ($guestFee) {
+            $lines[] = $this->line($guestFee, $guests);
         }
 
         return [
             'lines' => $lines,
-            'total' => $this->fromPoisha($totalPoisha),
-            'own_amount' => $ownAmount,
-            'people' => $people,
+            'total' => $this->fromPoisha(array_sum(array_map(fn (array $line): int => $this->toPoisha($line['subtotal']), $lines))),
+            'own_amount' => $lines[0]['amount'],
+        ];
+    }
+
+    /**
+     * @return array{event_fee_id: int, name: string, amount: string, count: int, subtotal: string}
+     */
+    private function line(EventFee $fee, int $count): array
+    {
+        $poisha = $this->toPoisha($fee->amount);
+
+        return [
+            'event_fee_id' => $fee->id,
+            'name' => $fee->name,
+            'amount' => $this->fromPoisha($poisha),
+            'count' => $count,
+            'subtotal' => $this->fromPoisha($poisha * $count),
         ];
     }
 

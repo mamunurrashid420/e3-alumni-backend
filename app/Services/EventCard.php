@@ -11,8 +11,8 @@ use App\Models\SubCommitteeMember;
  * The data printed on an event card: the participant, the event, and the three signatories in office on
  * the event date (Organising Committee Convener, Secretary General, President).
  *
- * The member's photo comes back as a data URL so the admin browser can draw it into the PDF without a
- * cross-origin image request. Guests (registrations with no linked member) have no member id or photo.
+ * The participant's photo comes back as a data URL so the admin browser can draw it into the PDF without a
+ * cross-origin image request. Registrations with no linked member have no member id.
  */
 class EventCard
 {
@@ -36,7 +36,8 @@ class EventCard
             'gender' => $registration->gender,
             'ssc_jsc' => $registration->ssc_jsc,
             'member_id' => $member?->member_id,
-            'photo' => RegistrationForm::dataUrl($member?->memberProfile?->photo),
+            'participant_type' => $registration->participantTypeName(),
+            'photo' => RegistrationForm::dataUrl($registration->photoPath()),
             'event' => [
                 'id' => $event->id,
                 'heading' => filled($event->card_title) ? $event->card_title : $event->title,

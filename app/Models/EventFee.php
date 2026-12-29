@@ -18,6 +18,7 @@ class EventFee extends Model
         'type',
         'name',
         'amount',
+        'needs_batch',
         'sort_order',
     ];
 
@@ -31,6 +32,7 @@ class EventFee extends Model
         return [
             'type' => EventFeeType::class,
             'amount' => 'decimal:2',
+            'needs_batch' => 'boolean',
             'sort_order' => 'integer',
         ];
     }

@@ -23,6 +23,7 @@ trait ValidatesEventFees
             'fees.*.id' => ['nullable', 'integer'],
             'fees.*.type' => ['required', Rule::enum(EventFeeType::class)],
             'fees.*.name' => ['required_if:fees.*.type,extra', 'nullable', 'string', 'max:100'],
+            'fees.*.needs_batch' => ['nullable', 'boolean'],
             'fees.*.amount' => ['required', 'numeric', 'min:0', 'max:1000000'],
         ];
     }

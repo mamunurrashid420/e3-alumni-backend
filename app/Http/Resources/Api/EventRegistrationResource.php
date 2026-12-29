@@ -21,6 +21,8 @@ class EventRegistrationResource extends JsonResource
             'id' => $this->id,
             'event_id' => $this->event_id,
             'user_id' => $this->user_id,
+            'participant_type' => $this->participantTypeName(),
+            'photo_url' => $this->fileUrl($this->photoPath()),
             'name' => $this->name,
             'father_name' => $this->father_name,
             'gender' => $this->gender,
@@ -31,7 +33,11 @@ class EventRegistrationResource extends JsonResource
             'ssc_jsc' => $this->ssc_jsc,
             'occupation' => $this->occupation,
             'team_name' => $this->team_name,
+            'institute_name' => $this->institute_name,
             'team_member_count' => $this->team_member_count,
+            'team_members' => EventTeamMemberResource::collection($this->whenLoaded('teamMembers')),
+            'team_photo_url' => $this->fileUrl($this->team_photo),
+            'institute_photo_url' => $this->fileUrl($this->institute_photo),
             'registered_at' => $this->registered_at->toIso8601String(),
             'notes' => $this->notes,
             'guest_count' => (int) $this->guest_count,
@@ -39,9 +45,7 @@ class EventRegistrationResource extends JsonResource
             'participant_fee' => $this->participant_fee !== null ? (float) $this->participant_fee : null,
             'total_fees' => $this->total_fees !== null ? (float) $this->total_fees : null,
             'fees' => EventRegistrationFeeResource::collection($this->whenLoaded('feeLines')),
-            'payment_document_url' => $this->payment_document_path
-                ? Storage::disk('public')->url($this->payment_document_path)
-                : null,
+            'payment_document_url' => $this->fileUrl($this->payment_document_path),
             'user' => $user ? [
                 'id' => $user->id,
                 'name' => $user->name,
@@ -50,5 +54,10 @@ class EventRegistrationResource extends JsonResource
                 'member_id' => $user->member_id,
             ] : null,
         ];
+    }
+
+    private function fileUrl(?string $path): ?string
+    {
+        return $path ? Storage::disk('public')->url($path) : null;
     }
 }

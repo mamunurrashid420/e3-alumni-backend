@@ -64,6 +64,7 @@ class Event extends Model
         'registration_closes_at',
         'status',
         'kind',
+        'team_label',
         'cover_photo',
     ];
 
@@ -84,7 +85,7 @@ class Event extends Model
     }
 
     /**
-     * Get the event's fee list (Member, Guest, then the admin's extra rows) in display order.
+     * Get the event's fee list (Member, Guest, then the admin's participant types) in display order.
      */
     public function fees(): HasMany
     {

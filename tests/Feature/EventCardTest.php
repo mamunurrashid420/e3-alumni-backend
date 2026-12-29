@@ -69,6 +69,19 @@ it('returns a guest card with no member id or photo, and the event title when th
         ->assertJsonPath('data.event.heading', 'Reunion-2027 of ex-students of Jahapur Secondary School by JSSAA');
 });
 
+it('prints the uploaded photo and participant type of a non-member', function () {
+    Storage::disk('public')->putFileAs('events/registrations/1/photos', UploadedFile::fake()->image('p.jpg', 20, 20), 'me.jpg');
+    $registration = EventRegistration::create([
+        'event_id' => $this->event->id, 'name' => 'Rahim', 'participant_type' => 'Ex-student',
+        'photo' => 'events/registrations/1/photos/me.jpg', 'registered_at' => now(),
+    ]);
+
+    $this->actingAs($this->admin, 'sanctum')->getJson(cardUrl($this->event, $registration))
+        ->assertOk()
+        ->assertJsonPath('data.participant_type', 'Ex-student')
+        ->assertJson(fn ($json) => $json->where('data.photo', fn (string $photo) => str_starts_with($photo, 'data:image/jpeg;base64,'))->etc());
+});
+
 it('picks the President, Secretary General and Organising Committee Convener serving on the event date', function () {
     $president = MemberType::factory()->create(['name' => 'President']);
     $sg = MemberType::factory()->create(['name' => 'Secretary General']);

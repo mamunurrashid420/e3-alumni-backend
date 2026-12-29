@@ -41,7 +41,8 @@ class EventFactory extends Factory
     }
 
     /**
-     * Set the Member and Guest amounts and add extra rows (name => amount) after them.
+     * Set the Member and Guest amounts and add participant types (name => amount) after them.
+     * Only "Ex-student" asks for a batch.
      *
      * @param  array<string, float|int>  $extras
      */
@@ -57,6 +58,7 @@ class EventFactory extends Factory
                     'type' => EventFeeType::Extra,
                     'name' => $name,
                     'amount' => $amount,
+                    'needs_batch' => $name === 'Ex-student',
                     'sort_order' => $sortOrder++,
                 ]);
             }
