@@ -1,8 +1,11 @@
 <?php
 
+use App\Enums\JobStatus;
+use App\Models\Download;
 use App\Models\GalleryPhoto;
 use App\Models\Job;
 use App\Models\News;
+use App\Models\Scholarship;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -103,10 +106,39 @@ it('returns jobs list publicly', function () {
 });
 
 it('filters jobs by status', function () {
-    Job::factory()->create(['title' => 'Active Job', 'status' => \App\Enums\JobStatus::Active]);
+    Job::factory()->create(['title' => 'Active Job', 'status' => JobStatus::Active]);
     Job::factory()->expired()->create(['title' => 'Expired Job']);
 
     $response = $this->getJson('/api/jobs?status=active');
 
     $response->assertSuccessful()->assertJsonCount(1, 'data')->assertJsonPath('data.0.title', 'Active Job');
+});
+
+// --- Newest first (the old hand-set sort order is ignored) ---
+
+it('lists newest first whatever the sort order says', function (string $url, Closure $make) {
+    $older = $make(['sort_order' => 0, 'created_at' => now()->subDays(2)]);
+    $newest = $make(['sort_order' => 9, 'created_at' => now()]);
+    $sameTimeLater = $make(['sort_order' => 5, 'created_at' => $newest->created_at]);
+
+    $ids = collect($this->getJson($url)->assertSuccessful()->json('data'))->pluck('id')->all();
+
+    expect($ids)->toBe([$sameTimeLater->id, $newest->id, $older->id]);
+})->with([
+    'downloads' => ['/api/downloads', fn (array $a) => Download::factory()->create($a)],
+    'gallery' => ['/api/gallery-photos', fn (array $a) => GalleryPhoto::factory()->create($a)],
+    'jobs' => ['/api/jobs', fn (array $a) => Job::factory()->create($a)],
+    'scholarships' => ['/api/scholarships', fn (array $a) => Scholarship::query()->forceCreate(['title' => 'S', 'is_active' => true, ...$a])],
+]);
+
+it('lists homepage jobs and gallery photos newest first', function () {
+    $oldJob = Job::factory()->create(['sort_order' => 0, 'created_at' => now()->subDay()]);
+    $newJob = Job::factory()->create(['sort_order' => 9]);
+    $oldPhoto = GalleryPhoto::factory()->create(['sort_order' => 0, 'created_at' => now()->subDay()]);
+    $newPhoto = GalleryPhoto::factory()->create(['sort_order' => 9]);
+
+    $response = $this->getJson('/api/homepage')->assertSuccessful();
+
+    expect($response->json('jobs.data.*.id'))->toBe([$newJob->id, $oldJob->id]);
+    expect($response->json('gallery_photos.data.*.id'))->toBe([$newPhoto->id, $oldPhoto->id]);
 });

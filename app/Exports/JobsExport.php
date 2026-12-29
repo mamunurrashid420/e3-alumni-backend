@@ -16,7 +16,6 @@ class JobsExport extends AdminListExport
     {
         return [
             'ID' => fn (Job $r): mixed => $r->id,
-            'Sort Order' => fn (Job $r): mixed => $r->sort_order,
             'Title' => fn (Job $r): mixed => $r->title,
             'Company' => fn (Job $r): mixed => $r->company_name,
             'Status' => fn (Job $r): mixed => $r->status,

@@ -22,7 +22,7 @@ class DownloadController extends Controller
      */
     public function index(): JsonResponse
     {
-        $downloads = Download::query()->orderBy('sort_order')->get();
+        $downloads = Download::query()->latest()->latest('id')->get();
 
         return response()->json([
             'data' => DownloadResource::collection($downloads),
@@ -121,7 +121,7 @@ class DownloadController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $query = Download::query()->orderBy('sort_order');
+        $query = Download::query()->latest()->latest('id');
 
         return Excel::download(new DownloadsExport($query), 'downloads-'.now()->format('Y-m-d').'.xlsx');
     }

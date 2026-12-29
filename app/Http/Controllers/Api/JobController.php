@@ -23,7 +23,7 @@ class JobController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Job::query()->orderBy('sort_order')->orderBy('id');
+        $query = Job::query()->latest()->latest('id');
 
         $this->applyListFilters($query, $request);
 
@@ -137,7 +137,7 @@ class JobController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $query = Job::query()->orderBy('sort_order')->orderBy('id');
+        $query = Job::query()->latest()->latest('id');
         $this->applyListFilters($query, $request);
 
         return Excel::download(new JobsExport($query), 'jobs-'.now()->format('Y-m-d').'.xlsx');

@@ -81,8 +81,8 @@ class HomepageController extends Controller
     private function getGalleryPhotos(): Collection
     {
         return GalleryPhoto::query()
-            ->orderBy('sort_order')
-            ->orderBy('id')
+            ->latest()
+            ->latest('id')
             ->get();
     }
 
@@ -92,8 +92,8 @@ class HomepageController extends Controller
     private function getJobs(): Collection
     {
         return Job::query()
-            ->orderBy('sort_order')
-            ->orderBy('id')
+            ->latest()
+            ->latest('id')
             ->get();
     }
 

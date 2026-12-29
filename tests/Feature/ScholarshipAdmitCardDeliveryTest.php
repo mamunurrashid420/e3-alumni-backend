@@ -291,5 +291,5 @@ it('shows inactive scholarships and signature links to super admins only', funct
     $this->withToken($this->admin->createToken('test')->plainTextToken)
         ->getJson('/api/scholarships')
         ->assertJsonCount(2, 'data')
-        ->assertJsonPath('data.0.convener_signature', Storage::disk('public')->url('scholarships/convener-signatures/s.png'));
+        ->assertJsonPath('data.1.convener_signature', Storage::disk('public')->url('scholarships/convener-signatures/s.png'));
 });

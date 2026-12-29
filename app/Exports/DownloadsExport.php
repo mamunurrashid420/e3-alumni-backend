@@ -16,7 +16,6 @@ class DownloadsExport extends AdminListExport
     {
         return [
             'ID' => fn (Download $r): mixed => $r->id,
-            'Sort Order' => fn (Download $r): mixed => $r->sort_order,
             'Title' => fn (Download $r): mixed => $r->title,
             'Description' => fn (Download $r): mixed => $r->description,
             'File' => fn (Download $r): mixed => $this->fileUrl($r->file_path),

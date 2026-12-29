@@ -16,7 +16,6 @@ class ScholarshipsExport extends AdminListExport
     {
         return [
             'ID' => fn (Scholarship $r): mixed => $r->id,
-            'Sort Order' => fn (Scholarship $r): mixed => $r->sort_order,
             'Title' => fn (Scholarship $r): mixed => $r->title,
             'Category' => fn (Scholarship $r): mixed => $r->category,
             'Active' => fn (Scholarship $r): mixed => $r->is_active,

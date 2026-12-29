@@ -211,6 +211,30 @@ it('replaces and removes photos', function () {
     $send(['remove_photo' => '1'])->assertOk();
 });
 
+it('has no bkash qr until one is uploaded, and can replace and remove it', function () {
+    $this->getJson('/api/site-settings')->assertOk()->assertJsonPath('data.payment.bkash_qr_url', null);
+
+    $admin = User::factory()->superAdmin()->create();
+    $send = fn (array $payment) => $this->actingAs($admin, 'sanctum')
+        ->post('/api/site-settings', ['_method' => 'PUT', 'payment' => $payment], ['Accept' => 'application/json']);
+
+    $send(['bkash_qr' => UploadedFile::fake()->image('qr.png')])->assertOk()->assertJsonPath('changed', ['payment.bkash_qr']);
+    $first = app(SiteSettings::class)->get('payment.bkash_qr');
+    Storage::disk('public')->assertExists($first);
+    expect($this->getJson('/api/site-settings')->json('data.payment.bkash_qr_url'))->toEndWith($first);
+    expect($this->getJson('/api/site-settings')->json('data.payment'))->not->toHaveKey('bkash_qr');
+
+    // Saving only the text fields keeps the picture.
+    $send(['bkash_number' => '01711111111'])->assertOk();
+    Storage::disk('public')->assertExists($first);
+
+    $send(['remove_bkash_qr' => '1'])->assertOk()->assertJsonPath('data.payment.bkash_qr_url', null);
+    Storage::disk('public')->assertMissing($first);
+
+    $send(['bkash_qr' => UploadedFile::fake()->create('qr.pdf', 10, 'application/pdf')])
+        ->assertUnprocessable()->assertJsonValidationErrors('payment.bkash_qr');
+});
+
 it('logs only changed keys with old and new values', function () {
     $admin = User::factory()->superAdmin()->create();
 

@@ -27,7 +27,7 @@ class ScholarshipController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Scholarship::query()->orderBy('sort_order')->orderBy('id');
+        $query = Scholarship::query()->latest()->latest('id');
 
         if ($request->user()?->isSuperAdmin()) {
             $this->applyListFilters($query, $request);
@@ -139,7 +139,7 @@ class ScholarshipController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $query = Scholarship::query()->orderBy('sort_order')->orderBy('id');
+        $query = Scholarship::query()->latest()->latest('id');
         $this->applyListFilters($query, $request);
 
         return Excel::download(new ScholarshipsExport($query), 'scholarships-'.now()->format('Y-m-d').'.xlsx');

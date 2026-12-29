@@ -25,7 +25,7 @@ class GalleryPhotoController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = GalleryPhoto::query()->orderBy('sort_order')->orderBy('id');
+        $query = GalleryPhoto::query()->latest()->latest('id');
 
         $this->applyListFilters($query, $request);
 
@@ -146,7 +146,7 @@ class GalleryPhotoController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $query = GalleryPhoto::query()->orderBy('sort_order')->orderBy('id');
+        $query = GalleryPhoto::query()->latest()->latest('id');
         $this->applyListFilters($query, $request);
 
         return Excel::download(new GalleryPhotosExport($query), 'gallery-'.now()->format('Y-m-d').'.xlsx');

@@ -43,6 +43,7 @@ class SiteSettings
             'leadership.secretary_general.photo' => ['kind' => 'image', 'default' => null, 'rules' => $image],
             'notice_ticker.speed' => ['kind' => 'integer', 'default' => 80, 'rules' => ['integer', 'min:20', 'max:200']],
             'payment.bkash_number' => ['kind' => 'text', 'default' => '01686787972', 'rules' => ['nullable', 'string', 'max:20']],
+            'payment.bkash_qr' => ['kind' => 'image', 'default' => null, 'rules' => $image],
             'payment.bank_name' => ['kind' => 'text', 'default' => 'Sonali Bank PLC', 'rules' => $text],
             'payment.bank_branch' => ['kind' => 'text', 'default' => 'Barisal Corporate Branch, Barisal', 'rules' => $text],
             'payment.bank_account_name' => ['kind' => 'text', 'default' => 'Jahapur Secondary School Alumni Association', 'rules' => $text],
