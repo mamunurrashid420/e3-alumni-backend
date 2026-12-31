@@ -31,6 +31,14 @@ class Event extends Model
     protected $with = ['fees'];
 
     /**
+     * The event's name as printed on cards: the short card title when there is one.
+     */
+    public function cardHeading(): string
+    {
+        return filled($this->card_title) ? $this->card_title : $this->title;
+    }
+
+    /**
      * Give every new event its mandatory Member and Guest fee rows.
      */
     protected static function booted(): void
@@ -65,6 +73,7 @@ class Event extends Model
         'status',
         'kind',
         'team_label',
+        'photo_card_design',
         'cover_photo',
     ];
 

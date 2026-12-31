@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\EventFeeType;
+use App\Enums\EventRegistrationStatus;
 use App\Enums\EventStatus;
 use App\Exports\EventRegistrationsExport;
 use App\Exports\EventsExport;
@@ -67,9 +68,15 @@ class EventController extends Controller
         $event->load('photos')->loadCount('registrations');
 
         if ($request->user()) {
-            $event->setAttribute('is_registered', $event->registrations()
-                ->where('user_id', $request->user()->id)
-                ->exists());
+            $registration = $event->registrations()->where('user_id', $request->user()->id)->first();
+            $event->setAttribute('is_registered', $registration !== null);
+            if ($registration) {
+                $event->setAttribute('my_registration', [
+                    'status' => $registration->status->value,
+                    'rejected_reason' => $registration->rejected_reason,
+                    'card_token' => $registration->status === EventRegistrationStatus::Approved ? $registration->ensureCardToken() : null,
+                ]);
+            }
         }
 
         return response()->json([
@@ -424,6 +431,9 @@ class EventController extends Controller
             Storage::disk('public')->delete($photo->path);
         }
         $event->delete();
+        if ($event->photo_card_design) {
+            Storage::disk('public')->delete($event->photo_card_design);
+        }
         Storage::disk('public')->deleteDirectory(EventRegistration::photoDirectory($event->id));
 
         return response()->json(null, 204);
@@ -440,6 +450,12 @@ class EventController extends Controller
         }
 
         $query = $event->registrations()->with(['user.memberProfile', 'feeLines', 'teamMembers'])->orderBy('registered_at', 'desc');
+        $counts = $event->registrations()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+
+        $status = EventRegistrationStatus::tryFrom((string) $request->query('status'));
+        if ($status) {
+            $query->where('status', $status);
+        }
 
         if ($request->boolean('all')) {
             $registrations = $query->get();
@@ -451,7 +467,13 @@ class EventController extends Controller
 
         $registrations = $query->paginate($request->integer('per_page', 15));
 
-        return EventRegistrationResource::collection($registrations)->response();
+        return EventRegistrationResource::collection($registrations)
+            ->additional(['status_counts' => [
+                'PENDING' => (int) ($counts['PENDING'] ?? 0),
+                'APPROVED' => (int) ($counts['APPROVED'] ?? 0),
+                'REJECTED' => (int) ($counts['REJECTED'] ?? 0),
+            ]])
+            ->response();
     }
 
     /**

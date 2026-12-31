@@ -40,7 +40,7 @@ class EventCard
             'photo' => RegistrationForm::dataUrl($registration->photoPath()),
             'event' => [
                 'id' => $event->id,
-                'heading' => filled($event->card_title) ? $event->card_title : $event->title,
+                'heading' => $event->cardHeading(),
                 'location' => $event->location,
                 'event_at' => $event->event_at->toIso8601String(),
             ],

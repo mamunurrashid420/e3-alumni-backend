@@ -20,6 +20,11 @@ class EventRegistrationResource extends JsonResource
         return [
             'id' => $this->id,
             'event_id' => $this->event_id,
+            'status' => $this->status->value,
+            'rejected_reason' => $this->rejected_reason,
+            'reviewed_at' => $this->reviewed_at?->toIso8601String(),
+            'approval_sms_sent_at' => $this->approval_sms_sent_at?->toIso8601String(),
+            'approval_email_sent_at' => $this->approval_email_sent_at?->toIso8601String(),
             'user_id' => $this->user_id,
             'participant_type' => $this->participantTypeName(),
             'photo_url' => $this->fileUrl($this->photoPath()),

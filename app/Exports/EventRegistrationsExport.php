@@ -37,6 +37,7 @@ class EventRegistrationsExport extends AdminListExport
 
         return [
             'ID' => fn (EventRegistration $r): mixed => $r->id,
+            'Status' => fn (EventRegistration $r): string => ucfirst(strtolower($r->status->value)),
             'Participant Type' => fn (EventRegistration $r): string => $r->participantTypeName(),
             'Name' => fn (EventRegistration $r): mixed => $r->name ?? $r->user?->name,
             'Member ID' => fn (EventRegistration $r): mixed => $r->user?->member_id,

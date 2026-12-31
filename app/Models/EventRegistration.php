@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\EventRegistrationStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class EventRegistration extends Model
 {
@@ -40,6 +42,19 @@ class EventRegistration extends Model
         'photo',
         'team_photo',
         'institute_photo',
+        'status',
+        'reviewed_by',
+        'reviewed_at',
+        'rejected_reason',
+    ];
+
+    /**
+     * The model's default values.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'status' => 'PENDING',
     ];
 
     /**
@@ -51,6 +66,10 @@ class EventRegistration extends Model
     {
         return [
             'registered_at' => 'datetime',
+            'status' => EventRegistrationStatus::class,
+            'reviewed_at' => 'datetime',
+            'approval_sms_sent_at' => 'datetime',
+            'approval_email_sent_at' => 'datetime',
             'participant_fee' => 'decimal:2',
             'total_fees' => 'decimal:2',
         ];
@@ -69,6 +88,20 @@ class EventRegistration extends Model
                 $registration->institute_photo,
             ]));
         });
+    }
+
+    /**
+     * The unguessable code in this registrant's card links, created on first use and then kept. Short, so both
+     * links fit in one SMS.
+     */
+    public function ensureCardToken(): string
+    {
+        if ($this->card_token === null) {
+            $this->card_token = Str::random(12);
+            $this->save();
+        }
+
+        return $this->card_token;
     }
 
     /**

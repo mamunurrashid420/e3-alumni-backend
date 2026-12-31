@@ -11,7 +11,9 @@ use App\Http\Controllers\Api\DataListColumnController;
 use App\Http\Controllers\Api\DataListController;
 use App\Http\Controllers\Api\DataListRowController;
 use App\Http\Controllers\Api\DownloadController;
+use App\Http\Controllers\Api\EventCardController;
 use App\Http\Controllers\Api\EventController;
+use App\Http\Controllers\Api\EventRegistrationApprovalController;
 use App\Http\Controllers\Api\ExecutiveCommitteeMemberController;
 use App\Http\Controllers\Api\ExStudentController;
 use App\Http\Controllers\Api\GalleryPhotoController;
@@ -94,6 +96,10 @@ Route::post('/scholarship-applications', [ScholarshipApplicationController::clas
 
 // Admit card, opened with the private link texted to the applicant
 Route::get('/admit-cards/{token}', [ScholarshipApplicationController::class, 'publicAdmitCard']);
+
+// Event card and photo card, opened with the private links sent on approval
+Route::get('/event-cards/{token}', [EventCardController::class, 'show']);
+Route::get('/event-cards/{token}/photo-card-design', [EventCardController::class, 'design']);
 
 // About Us content (public read)
 Route::get('/about/members', [PublicMemberController::class, 'index']);
@@ -314,6 +320,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/events/{event}', [EventController::class, 'destroy']);
         Route::delete('/events/{event}/photos/{eventPhoto}', [EventController::class, 'destroyPhoto']);
         Route::get('/events/{event}/registrations/{registration}/card', [EventController::class, 'card']);
+        Route::post('/events/{event}/registrations/{registration}/approve', [EventRegistrationApprovalController::class, 'approve']);
+        Route::post('/events/{event}/registrations/{registration}/reject', [EventRegistrationApprovalController::class, 'reject']);
+        Route::post('/events/{event}/registrations/{registration}/message', [EventRegistrationApprovalController::class, 'sendMessage']);
+        Route::get('/events/{event}/photo-card-design', [EventCardController::class, 'adminDesign']);
+        Route::post('/events/{event}/photo-card-design', [EventCardController::class, 'storeDesign']);
+        Route::delete('/events/{event}/photo-card-design', [EventCardController::class, 'destroyDesign']);
 
         // Downloads (super admin only)
         Route::post('/downloads', [DownloadController::class, 'store']);

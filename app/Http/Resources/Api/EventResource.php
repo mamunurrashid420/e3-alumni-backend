@@ -34,6 +34,9 @@ class EventResource extends JsonResource
             'cover_photo' => $this->cover_photo ? Storage::disk('public')->url($this->cover_photo) : null,
             'photos' => EventPhotoResource::collection($this->whenLoaded('photos')),
             'registration_count' => $this->whenCounted('registrations'),
+            'has_photo_card' => $this->photo_card_design !== null,
+            // The signed-in member's own registration: its status and, once approved, the code in their card links.
+            'my_registration' => $this->when(isset($this->my_registration), $this->my_registration),
             'is_registered' => $this->when(isset($this->is_registered), (bool) $this->is_registered),
             'created_at' => $this->created_at->toIso8601String(),
             'updated_at' => $this->updated_at->toIso8601String(),
