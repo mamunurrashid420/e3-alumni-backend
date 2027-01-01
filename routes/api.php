@@ -35,6 +35,7 @@ use App\Http\Controllers\Api\ScholarshipController;
 use App\Http\Controllers\Api\ScholarshipHolderController;
 use App\Http\Controllers\Api\SelfDeclarationController;
 use App\Http\Controllers\Api\SiteSettingController;
+use App\Http\Controllers\Api\SouvenirBookController;
 use App\Http\Controllers\Api\StatsController;
 use App\Http\Controllers\Api\StudentListImportController;
 use App\Http\Controllers\Api\SubCommitteeMemberController;
@@ -329,6 +330,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/events/{event}', [EventController::class, 'update']);
         Route::delete('/events/{event}', [EventController::class, 'destroy']);
         Route::delete('/events/{event}/photos/{eventPhoto}', [EventController::class, 'destroyPhoto']);
+        Route::get('/events/{event}/souvenir-book', [SouvenirBookController::class, 'show']);
         Route::get('/events/{event}/registrations/{registration}/card', [EventController::class, 'card']);
         Route::post('/events/{event}/registrations/{registration}/approve', [EventRegistrationApprovalController::class, 'approve']);
         Route::post('/events/{event}/registrations/{registration}/reject', [EventRegistrationApprovalController::class, 'reject']);
