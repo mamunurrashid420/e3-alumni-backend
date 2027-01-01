@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -65,7 +66,8 @@ class EventCardController extends Controller
         ]);
 
         $file = $request->file('design');
-        $path = $file->storeAs('events/photo-cards', 'design_'.Str::random(20).'.'.$file->extension(), 'public');
+        $path = $file->storeAs('events/photo-cards', 'design_'.Str::random(20).'.'.$file->extension(), 'public')
+            ?: throw new RuntimeException('The photo card design could not be saved.');
 
         return $this->replaceDesign($event, $path);
     }

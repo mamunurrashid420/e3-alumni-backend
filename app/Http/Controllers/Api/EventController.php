@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Throwable;
 
@@ -305,14 +306,14 @@ class EventController extends Controller
         $teamMembers = $isCompetition ? array_values($request->validated('team_members') ?? []) : [];
 
         $photoDirectory = EventRegistration::photoDirectory($event->id);
-        $files = [
-            'payment_document_path' => $this->storeUpload($request, 'payment_document', 'events/registrations/'.$event->id, 'payment_'),
-            'photo' => $this->storeUpload($request, 'photo', $photoDirectory, 'participant_'),
-            'team_photo' => $isCompetition ? $this->storeUpload($request, 'team_photo', $photoDirectory, 'team_') : null,
-            'institute_photo' => $isCompetition ? $this->storeUpload($request, 'institute_photo', $photoDirectory, 'institute_') : null,
-        ];
+        $files = [];
 
         try {
+            $files['payment_document_path'] = $this->storeUpload($request, 'payment_document', 'events/registrations/'.$event->id, 'payment_');
+            $files['photo'] = $this->storeUpload($request, 'photo', $photoDirectory, 'participant_');
+            $files['team_photo'] = $isCompetition ? $this->storeUpload($request, 'team_photo', $photoDirectory, 'team_') : null;
+            $files['institute_photo'] = $isCompetition ? $this->storeUpload($request, 'institute_photo', $photoDirectory, 'institute_') : null;
+
             DB::transaction(function () use ($event, $participant, $pricing, $guests, $attributes, $files, $teamMembers): void {
                 $registration = $event->registrations()->create($attributes + $files + [
                     'participant_type' => $participant->name,
@@ -336,13 +337,21 @@ class EventController extends Controller
     }
 
     /**
-     * Store one uploaded file under a random name, or return null when it was not sent.
+     * Store one uploaded file under a random name, or return null when it was not sent. The disk reports a
+     * failed write only by returning false, so that is turned into an error here.
+     *
+     * @throws RuntimeException
      */
     private function storeUpload(Request $request, string $field, string $directory, string $prefix): ?string
     {
         $file = $request->file($field);
 
-        return $file?->storeAs($directory, $prefix.Str::random(20).'.'.$file->extension(), 'public') ?: null;
+        if (! $file) {
+            return null;
+        }
+
+        return $file->storeAs($directory, $prefix.Str::random(20).'.'.$file->extension(), 'public')
+            ?: throw new RuntimeException("The {$field} upload could not be saved.");
     }
 
     /**
@@ -522,7 +531,8 @@ class EventController extends Controller
     }
 
     /**
-     * Export an event's souvenir details (the client's 8 fields), oldest registration first.
+     * Export an event's souvenir details (the client's 8 fields), oldest registration first. Rejected
+     * registrations are left out: the sheet has no status column to tell them apart.
      */
     public function exportSouvenir(Request $request, Event $event): BinaryFileResponse
     {
@@ -530,7 +540,12 @@ class EventController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $query = EventRegistration::query()->where('event_id', $event->id)->with('user')->orderBy('registered_at')->orderBy('id');
+        $query = EventRegistration::query()
+            ->where('event_id', $event->id)
+            ->where('status', '!=', EventRegistrationStatus::Rejected)
+            ->with('user')
+            ->orderBy('registered_at')
+            ->orderBy('id');
 
         return Excel::download(new EventSouvenirExport($query), 'event-'.$event->id.'-souvenir-'.now()->format('Y-m-d').'.xlsx');
     }

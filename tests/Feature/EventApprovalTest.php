@@ -219,3 +219,27 @@ it('stores, serves, replaces and removes the photo card design', function () {
     expect(Storage::disk('public')->allFiles())->toBe([]);
     $this->getJson($public)->assertNotFound();
 });
+
+it('keeps one card code when two requests create it at the same time', function () {
+    $registration = eventGuest($this->event, ['status' => 'APPROVED']);
+    $sameRow = EventRegistration::findOrFail($registration->id);
+
+    $first = $registration->ensureCardToken();
+
+    expect($sameRow->ensureCardToken())->toBe($first)
+        ->and($registration->fresh()->card_token)->toBe($first);
+});
+
+it('keeps the old photo card design when the new one could not be saved', function () {
+    Storage::disk('public')->put('events/photo-cards/d.png', 'old');
+    $disk = Mockery::mock(Storage::disk('public'))->makePartial();
+    $disk->shouldReceive('putFileAs')->andReturn(false);
+    Storage::set('public', $disk);
+
+    $this->actingAs($this->admin, 'sanctum')
+        ->postJson("/api/events/{$this->event->id}/photo-card-design", ['design' => UploadedFile::fake()->image('new.png', 600, 600)])
+        ->assertServerError();
+
+    expect($this->event->fresh()->photo_card_design)->toBe('events/photo-cards/d.png');
+    Storage::disk('public')->assertExists('events/photo-cards/d.png');
+});

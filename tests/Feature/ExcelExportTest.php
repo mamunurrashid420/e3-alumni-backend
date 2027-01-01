@@ -257,6 +257,23 @@ it('exports the team under the name the admin gave it', function () {
     });
 });
 
+it('keeps both photo columns when the admin calls a team "Institute"', function () {
+    Excel::fake();
+    $event = Event::factory()->create(['kind' => EventKind::Sports, 'team_label' => 'Institute']);
+    EventRegistration::create([
+        'event_id' => $event->id, 'name' => 'Rahim', 'team_name' => 'Padma', 'registered_at' => now(),
+        'team_photo' => 'events/team.jpg', 'institute_photo' => 'events/school.jpg',
+    ]);
+
+    $this->actingAs(User::factory()->superAdmin()->create(), 'sanctum')->get("/api/events/{$event->id}/registrations/export")->assertOk();
+
+    Excel::assertDownloaded("event-{$event->id}-registrations-".now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
+        $row = exportRows($export)[0];
+
+        return str_ends_with($row['Team Photo'], 'events/team.jpg') && str_ends_with($row['Institute Photo'], 'events/school.jpg');
+    });
+});
+
 it('forbids members from exporting event registrations', function () {
     $member = User::factory()->member()->create();
     $event = Event::factory()->create();
@@ -439,6 +456,20 @@ it("exports only the selected event's souvenir rows, oldest first", function () 
 
     Excel::assertDownloaded("event-{$event->id}-souvenir-".now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
         return array_column(exportRows($export), 'Name') === ['Yesterday', 'Today'];
+    });
+});
+
+it('leaves rejected registrations out of the souvenir export', function () {
+    Excel::fake();
+    $event = Event::factory()->create();
+    foreach (['Waiting' => 'PENDING', 'Approved' => 'APPROVED', 'Rejected' => 'REJECTED'] as $name => $status) {
+        EventRegistration::create(['event_id' => $event->id, 'name' => $name, 'status' => $status, 'registered_at' => now()]);
+    }
+
+    $this->actingAs(User::factory()->superAdmin()->create(), 'sanctum')->get("/api/events/{$event->id}/registrations/souvenir-export")->assertOk();
+
+    Excel::assertDownloaded("event-{$event->id}-souvenir-".now()->format('Y-m-d').'.xlsx', function (AdminListExport $export) {
+        return array_column(exportRows($export), 'Name') === ['Waiting', 'Approved'];
     });
 });
 

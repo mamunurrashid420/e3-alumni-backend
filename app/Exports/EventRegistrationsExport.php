@@ -33,7 +33,9 @@ class EventRegistrationsExport extends AdminListExport
                 ->sum('count');
         }
 
-        $team = $this->event->team_label ?? 'Team';
+        // "Institute" has its own columns below, and two columns with one heading would overwrite each other.
+        $label = $this->event->team_label ?? 'Team';
+        $team = $label === 'Institute' ? 'Team' : $label;
 
         return [
             'ID' => fn (EventRegistration $r): mixed => $r->id,

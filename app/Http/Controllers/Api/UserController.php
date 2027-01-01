@@ -11,6 +11,7 @@ use App\Http\Requests\Api\UpdateProfileRequest;
 use App\Http\Resources\Api\MemberProfileResource;
 use App\Http\Resources\Api\UserResource;
 use App\Mail\MembershipApprovedMail;
+use App\Models\EventRegistration;
 use App\Models\MemberProfile;
 use App\Models\User;
 use App\Notifications\MembershipApprovedSms;
@@ -385,7 +386,10 @@ class UserController extends Controller
             abort(404, 'Member not found.');
         }
 
+        // The database removes the member's event registrations with them, so their pictures are cleared here.
+        $registrations = EventRegistration::query()->where('user_id', $user->id)->get();
         $user->delete();
+        $registrations->each(fn (EventRegistration $registration) => $registration->deletePictures());
 
         return response()->json(['message' => 'Member deleted successfully.'], 200);
     }

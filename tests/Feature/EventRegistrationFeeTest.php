@@ -348,6 +348,31 @@ it('deletes the registration photo, but never the profile photo, when a member u
     Storage::disk('public')->assertExists('member-profiles/me.jpg');
 });
 
+it('deletes the registration photo when the admin deletes the member', function () {
+    $event = picnic();
+    $member = memberWithProfile();
+    $this->actingAs($member, 'sanctum')
+        ->postJson("/api/events/{$event->id}/register", ['photo' => UploadedFile::fake()->image('me.jpg')])->assertCreated();
+    $photo = EventRegistration::sole()->photo;
+    Storage::disk('public')->assertExists($photo);
+
+    $this->actingAs(User::factory()->superAdmin()->create(), 'sanctum')->deleteJson("/api/members/{$member->id}")->assertOk();
+
+    expect(EventRegistration::count())->toBe(0);
+    Storage::disk('public')->assertMissing($photo);
+});
+
+it('refuses a registration whose photo could not be saved', function () {
+    $event = picnic();
+    $disk = Mockery::mock(Storage::disk('public'))->makePartial();
+    $disk->shouldReceive('putFileAs')->andReturn(false);
+    Storage::set('public', $disk);
+
+    $this->postJson("/api/events/{$event->id}/register-guest", guestForm($event))->assertServerError();
+
+    expect(EventRegistration::count())->toBe(0);
+});
+
 // --- Competitions ---
 
 /**

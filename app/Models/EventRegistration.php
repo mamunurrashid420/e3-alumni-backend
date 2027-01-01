@@ -77,28 +77,36 @@ class EventRegistration extends Model
 
     /**
      * Uploaded pictures are personal, so they go when the registration goes. (Rows removed by a database
-     * cascade skip this; EventController::destroy clears those.)
+     * cascade skip this; EventController::destroy and UserController::destroy clear those.)
      */
     protected static function booted(): void
     {
-        static::deleted(function (EventRegistration $registration): void {
-            Storage::disk('public')->delete(array_filter([
-                $registration->photo,
-                $registration->team_photo,
-                $registration->institute_photo,
-            ]));
-        });
+        static::deleted(fn (EventRegistration $registration) => $registration->deletePictures());
+    }
+
+    /**
+     * Remove this registration's uploaded pictures from the public disk.
+     */
+    public function deletePictures(): void
+    {
+        Storage::disk('public')->delete(array_filter([
+            $this->photo,
+            $this->team_photo,
+            $this->institute_photo,
+        ]));
     }
 
     /**
      * The unguessable code in this registrant's card links, created on first use and then kept. Short, so both
-     * links fit in one SMS.
+     * links fit in one SMS. Written only while the column is still empty, so two requests at once agree on one
+     * code and a link already sent never stops working.
      */
     public function ensureCardToken(): string
     {
         if ($this->card_token === null) {
-            $this->card_token = Str::random(12);
-            $this->save();
+            static::query()->whereKey($this->id)->whereNull('card_token')->update(['card_token' => Str::random(12)]);
+            $this->card_token = static::query()->whereKey($this->id)->value('card_token');
+            $this->syncOriginalAttribute('card_token');
         }
 
         return $this->card_token;
