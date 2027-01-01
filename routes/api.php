@@ -35,6 +35,7 @@ use App\Http\Controllers\Api\ScholarshipHolderController;
 use App\Http\Controllers\Api\SelfDeclarationController;
 use App\Http\Controllers\Api\SiteSettingController;
 use App\Http\Controllers\Api\StatsController;
+use App\Http\Controllers\Api\StudentListImportController;
 use App\Http\Controllers\Api\SubCommitteeMemberController;
 use App\Http\Controllers\Api\TeacherController;
 use App\Http\Controllers\Api\TokenController;
@@ -258,6 +259,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/batch-students', [ExStudentController::class, 'index']);
         Route::get('/batch-students/batch-years', [ExStudentController::class, 'batchYears']);
+        Route::get('/batch-students/import/template', [StudentListImportController::class, 'template']);
+        Route::post('/batch-students/import/check', [StudentListImportController::class, 'check']);
+        Route::post('/batch-students/import/problems', [StudentListImportController::class, 'problems']);
+        Route::post('/batch-students/import', [StudentListImportController::class, 'store']);
         Route::post('/ex-students', [ExStudentController::class, 'store']);
         Route::get('/ex-students/{exStudent}', [ExStudentController::class, 'show'])->whereNumber('exStudent');
         Route::match(['put', 'post'], '/ex-students/{exStudent}', [ExStudentController::class, 'update'])->whereNumber('exStudent');
