@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\GalleryPhotoController;
 use App\Http\Controllers\Api\HomepageController;
 use App\Http\Controllers\Api\HonorBoardEntryController;
 use App\Http\Controllers\Api\JobController;
+use App\Http\Controllers\Api\MemberCardController;
 use App\Http\Controllers\Api\MembershipApplicationController;
 use App\Http\Controllers\Api\MemberTypeController;
 use App\Http\Controllers\Api\NewsController;
@@ -118,6 +119,7 @@ Route::get('/about/batch-representatives', [BatchRepresentativeController::class
 
 // Payment routes (public)
 Route::post('/payments', [PaymentController::class, 'store']);
+Route::get('/member-cards/{token}', [MemberCardController::class, 'check']);
 Route::get('/members/{memberId}/info', [PaymentController::class, 'getMemberInfo']);
 
 // Downloads (public read)
@@ -180,6 +182,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/self-declarations', [SelfDeclarationController::class, 'store']);
     Route::get('/user/self-declaration', [SelfDeclarationController::class, 'mine']);
     Route::get('/user/self-declarations/{selfDeclaration}/form', [SelfDeclarationController::class, 'myForm']);
+    Route::get('/user/id-card', [MemberCardController::class, 'mine']);
     Route::get('/user/certificate-signatories', [CertificateSignatoryController::class, 'show']);
     Route::get('/user/registration-form', [UserController::class, 'myRegistrationForm']);
 
@@ -213,6 +216,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/members/{user}/profile', [UserController::class, 'updateMemberProfileForMember']);
         Route::post('/members/{user}/resend-sms', [UserController::class, 'resendSms']);
         Route::get('/members/{user}/registration-form', [UserController::class, 'registrationForm']);
+        Route::get('/members/{user}/id-card', [MemberCardController::class, 'show']);
+        Route::post('/members/{user}/id-card/new-code', [MemberCardController::class, 'newCode']);
         Route::post('/members/{user}/renew-membership', [UserController::class, 'renewMembership']);
         Route::post('/members/{user}/disable', [UserController::class, 'disable']);
         Route::post('/members/{user}/enable', [UserController::class, 'enable']);

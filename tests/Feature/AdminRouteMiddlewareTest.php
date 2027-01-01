@@ -33,6 +33,7 @@ const MEMBER_ROUTES = [
     'GET api/user/self-declaration',
     'GET api/user/self-declarations/{selfDeclaration}/form',
     'GET api/user/certificate-signatories',
+    'GET api/user/id-card',
     'GET api/user/registration-form',
     'POST api/events/{event}/register',
     'DELETE api/events/{event}/register',

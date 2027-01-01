@@ -3,14 +3,16 @@
 namespace App\Models;
 
 use App\Enums\EventRegistrationStatus;
+use App\Models\Concerns\HasCardToken;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 class EventRegistration extends Model
 {
+    use HasCardToken;
+
     /**
      * The attributes that are mass assignable.
      *
@@ -94,22 +96,6 @@ class EventRegistration extends Model
             $this->team_photo,
             $this->institute_photo,
         ]));
-    }
-
-    /**
-     * The unguessable code in this registrant's card links, created on first use and then kept. Short, so both
-     * links fit in one SMS. Written only while the column is still empty, so two requests at once agree on one
-     * code and a link already sent never stops working.
-     */
-    public function ensureCardToken(): string
-    {
-        if ($this->card_token === null) {
-            static::query()->whereKey($this->id)->whereNull('card_token')->update(['card_token' => Str::random(12)]);
-            $this->card_token = static::query()->whereKey($this->id)->value('card_token');
-            $this->syncOriginalAttribute('card_token');
-        }
-
-        return $this->card_token;
     }
 
     /**
